@@ -1,5 +1,6 @@
 import { Router } from "express";
 import {
+  getTicketById,
   getTickets,
   postTicket,
   putTicket,
@@ -13,6 +14,7 @@ import { requireAuth, requireRole } from "../auth.middleware";
 const router = Router();
 
 router.get("/", requireAuth, getTickets);
+router.get("/:id", requireAuth, getTicketById);
 router.post("/", requireAuth, postTicket);
 router.put("/:id", requireAuth, requireRole("agent", "admin"), putTicket);
 router.patch("/:id", requireAuth, requireRole("agent", "admin"), patchTicket);

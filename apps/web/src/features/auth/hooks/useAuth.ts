@@ -73,6 +73,10 @@ export const useAuth = () => {
     setUser(null);
   };
 
+  const updateCurrentUser = (updatedUser: AuthUser) => {
+    setUser(updatedUser);
+  };
+
   return {
     user,
     loading,
@@ -80,5 +84,6 @@ export const useAuth = () => {
     login,
     register,
     logout,
+    updateCurrentUser,
   };
 };

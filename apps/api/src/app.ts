@@ -3,6 +3,7 @@ import cors from "cors";
 import express, { Request, Response } from "express";
 import authRoutes from "./routes/auth.routes";
 import ticketRoutes from "./routes/ticket.routes";
+import userRoutes from "./routes/user.routes";
 import { requestLogger } from "./middleware";
 import { errorHandler } from "./errorHandler";
 import swaggerUi from "swagger-ui-express";
@@ -15,7 +16,10 @@ app.use(helmet());
 
 app.use(
   cors({
-    origin: ["http://localhost:5173"],
+  origin: [
+  "http://localhost:5173",
+  "http://localhost:5174",
+], 
   })
 );
 
@@ -52,6 +56,7 @@ app.use(
 // Routes
 app.use("/auth", authRoutes);
 app.use("/tickets", ticketRoutes);
+app.use("/users", userRoutes);
 
 // Health check endpoint
 app.get("/health", (req: Request, res: Response) => {

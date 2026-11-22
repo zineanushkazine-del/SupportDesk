@@ -11,7 +11,12 @@ export const getAllTickets = async (
     ...(role === "customer" ? { customerId: userId } : {}),
     ...(query.status !== undefined ? { status: query.status } : {}),
     ...(query.priority !== undefined ? { priority: query.priority } : {}),
-    ...(query.assigneeId !== undefined ? { assigneeId: query.assigneeId } : {}),
+    ...(query.assigneeId !== undefined
+      ? {
+          assigneeId:
+            query.assigneeId === "unassigned" ? null : query.assigneeId,
+        }
+      : {}),
     ...(query.search !== undefined
       ? {
           OR: [
@@ -58,6 +63,28 @@ export const getAllTickets = async (
   return { tickets, total };
 };
 
+export const getTicketById = (
+  id: string,
+  userId: string,
+  role: "customer" | "agent" | "admin"
+) => {
+  return prisma.ticket.findFirst({
+    where: {
+      id,
+      ...(role === "customer" ? { customerId: userId } : {}),
+    },
+    include: {
+      assignee: {
+        select: {
+          id: true,
+          name: true,
+          role: true,
+        },
+      },
+    },
+  });
+};
+
 export const createTicket = async (data: {
   title: string;
   description: string;
@@ -101,6 +128,7 @@ export const patchTicket = async (
     description?: string;
     priority?: "P1" | "P2" | "P3" | "P4";
     status?: "open" | "in_progress" | "waiting_on_customer" | "resolved" | "closed";
+    assigneeId?: string | null;
   },
   userId: string,
   role: "customer" | "agent" | "admin"

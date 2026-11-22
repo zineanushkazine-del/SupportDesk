@@ -9,6 +9,7 @@
     "test": "jest --runInBand",
     "test:integration": "jest --config apps/api/jest.integration.config.js --runInBand",
     "api:build": "tsc -p apps/api/tsconfig.json",
+    "admin:create": "ts-node --project apps/api/tsconfig.json apps/api/src/scripts/create-admin.ts",
     "api:start": "npm run api:build && node apps/api/dist/server.js"
   },
   "devDependencies": {

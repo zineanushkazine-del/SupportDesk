@@ -71,6 +71,76 @@ export const openApiDocument = {
         },
       },
     },
+    "/users": {
+      get: {
+        summary: "List users for administration",
+        description:
+          "Restricted to admins. Only safe account fields are returned.",
+        security: [{ bearerAuth: [] }],
+        parameters: [
+          {
+            name: "page",
+            in: "query",
+            schema: { type: "integer", minimum: 1, default: 1 },
+          },
+          {
+            name: "limit",
+            in: "query",
+            schema: { type: "integer", minimum: 1, maximum: 100, default: 20 },
+          },
+          {
+            name: "role",
+            in: "query",
+            schema: { type: "string", enum: Object.values(UserRole) },
+          },
+          {
+            name: "search",
+            in: "query",
+            description: "Searches user name and email.",
+            schema: { type: "string" },
+          },
+        ],
+        responses: {
+          "200": apiResponse("Users matching the query", "UserListResponse"),
+          "400": errorResponse,
+          "401": errorResponse,
+          "403": errorResponse,
+          "500": errorResponse,
+        },
+      },
+    },
+    "/users/{id}": {
+      patch: {
+        summary: "Update a user's name or role",
+        description:
+          "Restricted to admins. Password and authentication data are never returned or editable.",
+        security: [{ bearerAuth: [] }],
+        parameters: [
+          {
+            name: "id",
+            in: "path",
+            required: true,
+            schema: { type: "string" },
+          },
+        ],
+        requestBody: {
+          required: true,
+          content: {
+            "application/json": {
+              schema: { $ref: "#/components/schemas/UpdateUserRequest" },
+            },
+          },
+        },
+        responses: {
+          "200": apiResponse("User updated", "AdminUserResponse"),
+          "400": errorResponse,
+          "401": errorResponse,
+          "403": errorResponse,
+          "404": errorResponse,
+          "500": errorResponse,
+        },
+      },
+    },
     "/tickets": {
       get: {
         summary: "List tickets",
@@ -101,6 +171,7 @@ export const openApiDocument = {
           {
             name: "assigneeId",
             in: "query",
+            description: "Agent ID or 'unassigned'.",
             schema: { type: "string" },
           },
           {
@@ -150,6 +221,26 @@ export const openApiDocument = {
       },
     },
     "/tickets/{id}": {
+      get: {
+        summary: "Get a ticket by ID",
+        description:
+          "Customers can access only their own tickets. Agents and admins can access all tickets.",
+        security: [{ bearerAuth: [] }],
+        parameters: [
+          {
+            name: "id",
+            in: "path",
+            required: true,
+            schema: { type: "string" },
+          },
+        ],
+        responses: {
+          "200": apiResponse("Ticket details", "TicketDetailsResponse"),
+          "401": errorResponse,
+          "404": errorResponse,
+          "500": errorResponse,
+        },
+      },
       put: {
         summary: "Replace a ticket",
         description: "Restricted to agents and admins.",
@@ -169,57 +260,6 @@ export const openApiDocument = {
               schema: { $ref: "#/components/schemas/ReplaceTicketRequest" },
             },
           },
-          "/tickets/{ticketId}/comments": {
-            get: {
-              summary: "List comments for a ticket",
-              description:
-                "Customers can access comments only on their own tickets. Agents and admins can access all tickets.",
-              security: [{ bearerAuth: [] }],
-              parameters: [
-                {
-                  name: "ticketId",
-                  in: "path",
-                  required: true,
-                  schema: { type: "string" },
-                },
-              ],
-              responses: {
-                "200": apiResponse("Comments for the ticket", "CommentListResponse"),
-                "401": errorResponse,
-                "404": errorResponse,
-                "500": errorResponse,
-              },
-            },
-            post: {
-              summary: "Add a comment to a ticket",
-              description:
-                "The comment author is always the authenticated user. Customers can comment only on their own tickets.",
-              security: [{ bearerAuth: [] }],
-              parameters: [
-                {
-                  name: "ticketId",
-                  in: "path",
-                  required: true,
-                  schema: { type: "string" },
-                },
-              ],
-              requestBody: {
-                required: true,
-                content: {
-                  "application/json": {
-                    schema: { $ref: "#/components/schemas/CreateCommentRequest" },
-                  },
-                },
-              },
-              responses: {
-                "201": apiResponse("Comment created", "CommentResponse"),
-                "400": errorResponse,
-                "401": errorResponse,
-                "404": errorResponse,
-                "500": errorResponse,
-              },
-            },
-          },
         },
         responses: {
           "200": apiResponse("Ticket updated", "TicketResponse"),
@@ -230,7 +270,8 @@ export const openApiDocument = {
       },
       patch: {
         summary: "Partially update a ticket",
-        description: "Restricted to agents and admins.",
+        description:
+          "Restricted to agents and admins. Only admins may set assigneeId.",
         security: [{ bearerAuth: [] }],
         parameters: [
           {
@@ -250,8 +291,61 @@ export const openApiDocument = {
         },
         responses: {
           "200": apiResponse("Ticket updated", "TicketResponse"),
+          "400": errorResponse,
           "401": errorResponse,
           "403": errorResponse,
+          "404": errorResponse,
+          "500": errorResponse,
+        },
+      },
+    },
+    "/tickets/{ticketId}/comments": {
+      get: {
+        summary: "List comments for a ticket",
+        description:
+          "Customers can access comments only on their own tickets. Agents and admins can access all tickets.",
+        security: [{ bearerAuth: [] }],
+        parameters: [
+          {
+            name: "ticketId",
+            in: "path",
+            required: true,
+            schema: { type: "string" },
+          },
+        ],
+        responses: {
+          "200": apiResponse("Comments for the ticket", "CommentListResponse"),
+          "401": errorResponse,
+          "404": errorResponse,
+          "500": errorResponse,
+        },
+      },
+      post: {
+        summary: "Add a comment to a ticket",
+        description:
+          "The comment author is always the authenticated user. Customers can comment only on their own tickets.",
+        security: [{ bearerAuth: [] }],
+        parameters: [
+          {
+            name: "ticketId",
+            in: "path",
+            required: true,
+            schema: { type: "string" },
+          },
+        ],
+        requestBody: {
+          required: true,
+          content: {
+            "application/json": {
+              schema: { $ref: "#/components/schemas/CreateCommentRequest" },
+            },
+          },
+        },
+        responses: {
+          "201": apiResponse("Comment created", "CommentResponse"),
+          "400": errorResponse,
+          "401": errorResponse,
+          "404": errorResponse,
           "500": errorResponse,
         },
       },
@@ -331,6 +425,51 @@ export const openApiDocument = {
           meta: { type: "object", nullable: true },
         },
       },
+      AdminUser: {
+        allOf: [
+          { $ref: "#/components/schemas/User" },
+          {
+            type: "object",
+            required: ["createdAt"],
+            properties: {
+              createdAt: { type: "string", format: "date-time" },
+            },
+          },
+        ],
+      },
+      UpdateUserRequest: {
+        type: "object",
+        minProperties: 1,
+        properties: {
+          name: { type: "string", minLength: 1, maxLength: 100 },
+          role: { type: "string", enum: Object.values(UserRole) },
+        },
+      },
+      AdminUserResponse: {
+        type: "object",
+        required: ["data", "error", "meta"],
+        properties: {
+          data: { $ref: "#/components/schemas/AdminUser" },
+          error: { type: "object", nullable: true },
+          meta: { type: "object", nullable: true },
+        },
+      },
+      UserListResponse: {
+        type: "object",
+        required: ["data", "error", "meta"],
+        properties: {
+          data: {
+            type: "array",
+            items: { $ref: "#/components/schemas/AdminUser" },
+          },
+          error: { type: "object", nullable: true },
+          meta: {
+            type: "object",
+            required: ["total"],
+            properties: { total: { type: "integer", minimum: 0 } },
+          },
+        },
+      },
       LoginResponse: {
         type: "object",
         required: ["data", "error", "meta"],
@@ -368,11 +507,13 @@ export const openApiDocument = {
       },
       UpdateTicketRequest: {
         type: "object",
+        minProperties: 1,
         properties: {
           title: { type: "string" },
           description: { type: "string" },
           priority: { type: "string", enum: Object.values(TicketPriority) },
           status: { type: "string", enum: Object.values(TicketStatus) },
+          assigneeId: { type: "string", nullable: true },
         },
       },
       Ticket: {
@@ -426,6 +567,39 @@ export const openApiDocument = {
             },
           },
         ],
+      },
+      TicketAssignee: {
+        type: "object",
+        required: ["id", "name", "role"],
+        properties: {
+          id: { type: "string" },
+          name: { type: "string" },
+          role: { type: "string", enum: Object.values(UserRole) },
+        },
+      },
+      TicketDetails: {
+        allOf: [
+          { $ref: "#/components/schemas/Ticket" },
+          {
+            type: "object",
+            required: ["assignee"],
+            properties: {
+              assignee: {
+                allOf: [{ $ref: "#/components/schemas/TicketAssignee" }],
+                nullable: true,
+              },
+            },
+          },
+        ],
+      },
+      TicketDetailsResponse: {
+        type: "object",
+        required: ["data", "error", "meta"],
+        properties: {
+          data: { $ref: "#/components/schemas/TicketDetails" },
+          error: { type: "object", nullable: true },
+          meta: { type: "object", nullable: true },
+        },
       },
       TicketResponse: {
         type: "object",

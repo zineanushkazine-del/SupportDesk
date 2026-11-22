@@ -3,10 +3,12 @@ import { AuthRequest } from "../auth.middleware";
 import { validateTicketQuery } from "../services/ticket-query.validation";
 import {
   fetchAllTickets,
+  fetchTicketById,
   addTicket,
   editTicket,
   partiallyUpdateTicket,
 } from "../services/ticket.service";
+import { validateTicketPatch } from "../services/ticket-update.validation";
 
 export const getTickets = async (
   req: AuthRequest,
@@ -36,6 +38,46 @@ export const getTickets = async (
       meta: {
         total,
       },
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+export const getTicketById = async (
+  req: AuthRequest,
+  res: Response,
+  next: NextFunction
+): Promise<void> => {
+  try {
+    if (!req.user) {
+      res.status(401).json({
+        data: null,
+        error: { message: "Authentication required" },
+        meta: null,
+      });
+      return;
+    }
+
+    const ticket = await fetchTicketById(
+      String(req.params.id),
+      req.user.userId,
+      req.user.role
+    );
+
+    if (!ticket) {
+      res.status(404).json({
+        data: null,
+        error: { message: "Ticket not found" },
+        meta: null,
+      });
+      return;
+    }
+
+    res.status(200).json({
+      data: ticket,
+      error: null,
+      meta: null,
     });
   } catch (error) {
     next(error);
@@ -116,12 +158,36 @@ export const patchTicket = async (
       return;
     }
 
+    const updates = validateTicketPatch(req.body);
+
+    if (updates.assigneeId !== undefined && req.user.role !== "admin") {
+      res.status(403).json({
+        data: null,
+        error: {
+          message: "Only admins can assign tickets to support users",
+        },
+        meta: null,
+      });
+      return;
+    }
+
     const ticket = await partiallyUpdateTicket(
       String(req.params.id),
-      req.body,
+      updates,
       req.user.userId,
       req.user.role
     );
+
+    if (!ticket) {
+      res.status(400).json({
+        data: null,
+        error: {
+          message: "Assignee must be an existing support agent",
+        },
+        meta: null,
+      });
+      return;
+    }
 
     res.status(200).json({
       data: ticket,

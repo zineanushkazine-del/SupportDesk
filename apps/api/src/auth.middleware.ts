@@ -1,6 +1,7 @@
 import { Request, Response, NextFunction } from "express";
 import jwt from "jsonwebtoken";
 import { env } from "./env";
+import { findUserById } from "./repositories/auth.repository";
 
 export interface AuthRequest extends Request {
   user?: {
@@ -11,63 +12,76 @@ export interface AuthRequest extends Request {
 
 interface JwtPayload {
   userId: string;
-  role: "customer" | "agent" | "admin";
 }
 
-export const requireAuth = (
+export const requireAuth = async (
   req: AuthRequest,
   res: Response,
   next: NextFunction
 ) => {
+  const authHeader = req.headers.authorization;
+
+  if (!authHeader?.startsWith("Bearer ")) {
+    res.status(401).json({
+      data: null,
+      error: { message: "Authentication token required" },
+      meta: null,
+    });
+    return;
+  }
+
+  const token = authHeader.split(" ")[1];
+
+  if (!token) {
+    res.status(401).json({
+      data: null,
+      error: { message: "Invalid authentication token" },
+      meta: null,
+    });
+    return;
+  }
+
+  let decoded: JwtPayload;
+
   try {
-    const authHeader = req.headers.authorization;
-
-    if (!authHeader?.startsWith("Bearer ")) {
-      res.status(401).json({
-        data: null,
-        error: { message: "Authentication token required" },
-        meta: null,
-      });
-      return;
-    }
-
-    const token = authHeader.split(" ")[1];
-
-    if (!token) {
-      res.status(401).json({
-        data: null,
-        error: { message: "Invalid authentication token" },
-        meta: null,
-      });
-      return;
-    }
-
-    const decoded = jwt.verify(token, env.JWT_SECRET) as JwtPayload;
-
-    if (
-      typeof decoded.userId !== "string" ||
-      !["customer", "agent", "admin"].includes(decoded.role)
-    ) {
-      res.status(401).json({
-        data: null,
-        error: { message: "Invalid authentication token" },
-        meta: null,
-      });
-      return;
-    }
-
-    req.user = {
-      userId: decoded.userId,
-      role: decoded.role,
-    };
-
-    next();
+    decoded = jwt.verify(token, env.JWT_SECRET) as JwtPayload;
   } catch {
     res.status(401).json({
       data: null,
       error: { message: "Invalid or expired authentication token" },
       meta: null,
     });
+    return;
+  }
+
+  if (typeof decoded.userId !== "string") {
+    res.status(401).json({
+      data: null,
+      error: { message: "Invalid authentication token" },
+      meta: null,
+    });
+    return;
+  }
+
+  try {
+    const user = await findUserById(decoded.userId);
+
+    if (!user) {
+      res.status(401).json({
+        data: null,
+        error: { message: "Invalid or expired authentication token" },
+        meta: null,
+      });
+      return;
+    }
+
+    req.user = {
+      userId: user.id,
+      role: user.role,
+    };
+    next();
+  } catch (error) {
+    next(error);
   }
 };
 
