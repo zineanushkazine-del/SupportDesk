@@ -95,12 +95,12 @@
 }
 
 .admin-stat-description {
-  color: #938b9f;
+  color: var(--color-text-secondary);
   font-size: 11px;
 }
 
 .admin-stat-loading {
-  color: #827a91;
+  color: var(--color-text-secondary);
   font-size: 13px;
 }
 
@@ -157,7 +157,7 @@
 
 .admin-action-card small,
 .admin-action-arrow {
-  color: #827a91;
+  color: var(--color-text-secondary);
 }
 
 .admin-action-card small {

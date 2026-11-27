@@ -7,8 +7,10 @@ import {
   addTicket,
   editTicket,
   partiallyUpdateTicket,
+  TicketCategoryUnavailableError,
 } from "../services/ticket.service";
 import { validateTicketPatch } from "../services/ticket-update.validation";
+import { validateTicketCategory } from "../services/ticket-create.validation";
 
 export const getTickets = async (
   req: AuthRequest,
@@ -99,7 +101,14 @@ export const postTicket = async (
       return;
     }
 
-    const ticket = await addTicket(req.body, req.user.userId);
+    const category = validateTicketCategory(req.body?.category);
+    const ticket = await addTicket(
+      {
+        ...req.body,
+        ...(category !== undefined ? { category } : {}),
+      },
+      req.user.userId
+    );
 
     res.status(201).json({
       data: ticket,
@@ -107,6 +116,15 @@ export const postTicket = async (
       meta: null,
     });
   } catch (error) {
+    if (error instanceof TicketCategoryUnavailableError) {
+      res.status(400).json({
+        data: null,
+        error: { message: "The selected category is no longer available." },
+        meta: null,
+      });
+      return;
+    }
+
     next(error);
   }
 };

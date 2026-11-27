@@ -47,7 +47,7 @@ export const useAuth = () => {
       const message =
         err instanceof Error ? err.message : "Login failed";
       setError(message);
-      throw err;
+      return null;
     }
   };
 
@@ -64,7 +64,7 @@ export const useAuth = () => {
       const message =
         err instanceof Error ? err.message : "Registration failed";
       setError(message);
-      throw err;
+      return null;
     }
   };
 

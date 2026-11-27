@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from "react";
-import { Link } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import {
   type AdminUser,
   listAdminUsers,
@@ -14,6 +14,10 @@ import {
   type TicketStatus,
   type TicketUpdateInput,
 } from "../../tickets/api/tickets.api";
+import Button from "../../../components/ui/Button";
+import Field from "../../../components/ui/Field";
+import Pagination from "../../../components/ui/Pagination";
+import StatusMessage from "../../../components/ui/StatusMessage";
 import "./AdminTicketsPage.css";
 
 type TicketDraft = {
@@ -48,8 +52,13 @@ function getErrorMessage(error: unknown) {
 }
 
 export default function AdminTicketsPage() {
-  const [filters, setFilters] = useState<TicketListOptions>(initialFilters);
-  const [searchDraft, setSearchDraft] = useState("");
+  const [searchParams, setSearchParams] = useSearchParams();
+  const initialSearch = searchParams.get("search") ?? "";
+  const [filters, setFilters] = useState<TicketListOptions>({
+    ...initialFilters,
+    ...(initialSearch.trim() ? { search: initialSearch.trim() } : {}),
+  });
+  const [searchDraft, setSearchDraft] = useState(initialSearch);
   const [response, setResponse] = useState<{
     key: string;
     result?: TicketListResult;
@@ -114,9 +123,11 @@ export default function AdminTicketsPage() {
 
   const handleSearch = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+    const nextSearch = searchDraft.trim();
+    setSearchParams(nextSearch ? { search: nextSearch } : {}, { replace: true });
     setFilters((current) => ({
       ...current,
-      search: searchDraft.trim() || undefined,
+      search: nextSearch || undefined,
       page: 1,
     }));
     setSaveMessage(null);
@@ -124,6 +135,7 @@ export default function AdminTicketsPage() {
 
   const handleClear = () => {
     setSearchDraft("");
+    setSearchParams({}, { replace: true });
     setFilters({ ...initialFilters });
     setSaveMessage(null);
   };
@@ -194,14 +206,23 @@ export default function AdminTicketsPage() {
       </header>
 
       <form className="admin-ticket-filters" onSubmit={handleSearch}>
-        <input
+        <Field
+          id="admin-ticket-search"
+          label="Search all tickets"
+          labelHidden
+          variant="filter"
+          as="input"
           type="search"
           value={searchDraft}
           onChange={(event) => setSearchDraft(event.target.value)}
           placeholder="Search title or description..."
-          aria-label="Search all tickets"
         />
-        <select
+        <Field
+          id="admin-ticket-status-filter"
+          label="Filter by status"
+          labelHidden
+          as="select"
+          variant="filter"
           value={filters.status ?? ""}
           onChange={(event) =>
             setFilters((current) => ({
@@ -212,7 +233,6 @@ export default function AdminTicketsPage() {
               page: 1,
             }))
           }
-          aria-label="Filter by status"
         >
           <option value="">All statuses</option>
           {statuses.map((status) => (
@@ -220,8 +240,13 @@ export default function AdminTicketsPage() {
               {formatStatus(status)}
             </option>
           ))}
-        </select>
-        <select
+        </Field>
+        <Field
+          id="admin-ticket-priority-filter"
+          label="Filter by priority"
+          labelHidden
+          as="select"
+          variant="filter"
           value={filters.priority ?? ""}
           onChange={(event) =>
             setFilters((current) => ({
@@ -232,7 +257,6 @@ export default function AdminTicketsPage() {
               page: 1,
             }))
           }
-          aria-label="Filter by priority"
         >
           <option value="">All priorities</option>
           {priorities.map((priority) => (
@@ -240,8 +264,13 @@ export default function AdminTicketsPage() {
               {priority}
             </option>
           ))}
-        </select>
-        <select
+        </Field>
+        <Field
+          id="admin-ticket-assignee-filter"
+          label="Filter by assigned support user"
+          labelHidden
+          as="select"
+          variant="filter"
           value={filters.assigneeId ?? ""}
           onChange={(event) =>
             setFilters((current) => ({
@@ -250,7 +279,6 @@ export default function AdminTicketsPage() {
               page: 1,
             }))
           }
-          aria-label="Filter by assigned support user"
         >
           <option value="">All assignees</option>
           <option value="unassigned">Unassigned</option>
@@ -259,48 +287,53 @@ export default function AdminTicketsPage() {
               {agent.name}
             </option>
           ))}
-        </select>
-        <button type="submit">Search</button>
-        <button
+        </Field>
+        <Button type="submit" variant="primary" size="sm">Search</Button>
+        <Button
           type="button"
+          variant="secondary"
+          size="sm"
           className="admin-ticket-clear"
           onClick={handleClear}
         >
           Clear
-        </button>
+        </Button>
       </form>
 
       {agentsError && (
-        <p className="admin-ticket-inline-error" role="alert">
+        <StatusMessage variant="error" as="p" className="admin-ticket-inline-error">
           Could not load support users: {agentsError}
-        </p>
+        </StatusMessage>
       )}
       {saveError && (
-        <p className="admin-ticket-inline-error" role="alert">
+        <StatusMessage variant="error" as="p" className="admin-ticket-inline-error">
           {saveError}
-        </p>
+        </StatusMessage>
       )}
       {saveMessage && (
-        <p className="admin-ticket-success" role="status">
+        <StatusMessage variant="success" as="p" className="admin-ticket-success">
           {saveMessage}
-        </p>
+        </StatusMessage>
       )}
 
       {loading ? (
-        <p className="admin-ticket-message" role="status">
+        <StatusMessage variant="loading" as="p" className="admin-ticket-message">
           Loading tickets...
-        </p>
+        </StatusMessage>
       ) : error ? (
-        <div className="admin-ticket-message admin-ticket-inline-error" role="alert">
+        <StatusMessage
+          variant="error"
+          className="admin-ticket-message admin-ticket-inline-error"
+        >
           <span>{error}</span>
-          <button type="button" onClick={() => setRevision((current) => current + 1)}>
+          <Button type="button" variant="ghost" size="sm" onClick={() => setRevision((current) => current + 1)}>
             Try again
-          </button>
-        </div>
+          </Button>
+        </StatusMessage>
       ) : tickets.length === 0 ? (
-        <div className="admin-ticket-message">
+        <StatusMessage variant="empty" className="admin-ticket-message">
           No tickets match these filters.
-        </div>
+        </StatusMessage>
       ) : (
         <div className="admin-ticket-list">
           {tickets.map((ticket) => {
@@ -333,64 +366,70 @@ export default function AdminTicketsPage() {
                 </div>
 
                 <div className="admin-ticket-controls">
-                  <label>
-                    Status
-                    <select
-                      value={draft.status}
-                      onChange={(event) =>
-                        updateDraft(ticket, {
-                          status: event.target.value as TicketStatus,
-                        })
-                      }
-                    >
-                      {statuses.map((status) => (
-                        <option value={status} key={status}>
-                          {formatStatus(status)}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
-                  <label>
-                    Priority
-                    <select
-                      value={draft.priority}
-                      onChange={(event) =>
-                        updateDraft(ticket, {
-                          priority: event.target.value as TicketPriority,
-                        })
-                      }
-                    >
-                      {priorities.map((priority) => (
-                        <option value={priority} key={priority}>
-                          {priority}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
-                  <label>
-                    Assignee
-                    <select
-                      value={draft.assigneeId}
-                      onChange={(event) =>
-                        updateDraft(ticket, { assigneeId: event.target.value })
-                      }
-                    >
-                      <option value="">Unassigned</option>
-                      {agents.map((agent) => (
-                        <option value={agent.id} key={agent.id}>
-                          {agent.name}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
-                  <button
+                  <Field
+                    id={`ticket-status-${ticket.id}`}
+                    label="Status"
+                    as="select"
+                    variant="default"
+                    value={draft.status}
+                    onChange={(event) =>
+                      updateDraft(ticket, {
+                        status: event.target.value as TicketStatus,
+                      })
+                    }
+                  >
+                    {statuses.map((status) => (
+                      <option value={status} key={status}>
+                        {formatStatus(status)}
+                      </option>
+                    ))}
+                  </Field>
+                  <Field
+                    id={`ticket-priority-${ticket.id}`}
+                    label="Priority"
+                    as="select"
+                    variant="default"
+                    value={draft.priority}
+                    onChange={(event) =>
+                      updateDraft(ticket, {
+                        priority: event.target.value as TicketPriority,
+                      })
+                    }
+                  >
+                    {priorities.map((priority) => (
+                      <option value={priority} key={priority}>
+                        {priority}
+                      </option>
+                    ))}
+                  </Field>
+                  <Field
+                    id={`ticket-assignee-${ticket.id}`}
+                    label="Assignee"
+                    as="select"
+                    variant="default"
+                    value={draft.assigneeId}
+                    onChange={(event) =>
+                      updateDraft(ticket, { assigneeId: event.target.value })
+                    }
+                  >
+                    <option value="">Unassigned</option>
+                    {agents.map((agent) => (
+                      <option value={agent.id} key={agent.id}>
+                        {agent.name}
+                      </option>
+                    ))}
+                  </Field>
+                  <Button
                     type="button"
+                    variant="primary"
+                    size="sm"
                     className="admin-ticket-save"
                     onClick={() => void saveTicket(ticket)}
-                    disabled={savingTicketId === ticket.id}
+                    loading={savingTicketId === ticket.id}
+                    loadingLabel="Saving..."
                   >
-                    {savingTicketId === ticket.id ? "Saving..." : "Save changes"}
-                  </button>
+                    Save changes
+                  </Button>
                 </div>
               </article>
             );
@@ -399,35 +438,23 @@ export default function AdminTicketsPage() {
       )}
 
       {!loading && !error && tickets.length > 0 && (
-        <nav className="admin-ticket-pagination" aria-label="Ticket pages">
-          <button
-            type="button"
-            disabled={(filters.page ?? 1) <= 1}
-            onClick={() =>
-              setFilters((current) => ({
-                ...current,
-                page: Math.max(1, (current.page ?? 1) - 1),
-              }))
-            }
-          >
-            Previous
-          </button>
-          <span>
-            Page {filters.page ?? 1} of {totalPages}
-          </span>
-          <button
-            type="button"
-            disabled={(filters.page ?? 1) >= totalPages}
-            onClick={() =>
-              setFilters((current) => ({
-                ...current,
-                page: (current.page ?? 1) + 1,
-              }))
-            }
-          >
-            Next
-          </button>
-        </nav>
+        <Pagination
+          className="admin-ticket-pagination"
+          ariaLabel="Ticket pages"
+          currentPage={filters.page ?? 1}
+          totalPages={totalPages}
+          disabled={loading}
+          onPageChange={(nextPage) =>
+            setFilters((current) => ({
+              ...current,
+              page: Math.max(
+                1,
+                (current.page ?? 1) +
+                  (nextPage < (filters.page ?? 1) ? -1 : 1)
+              ),
+            }))
+          }
+        />
       )}
     </section>
   );

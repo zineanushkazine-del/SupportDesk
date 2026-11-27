@@ -3,9 +3,11 @@ import {
   createTicketComment,
   findAccessibleTicket,
   getCommentsForTicket,
+  getRecentCommentsForTicket,
 } from "../repositories/comment.repository";
 import {
   addTicketComment,
+  listRecentTicketComments,
   listTicketComments,
 } from "./comment.service";
 
@@ -13,9 +15,11 @@ jest.mock("../repositories/comment.repository", () => ({
   createTicketComment: jest.fn(),
   findAccessibleTicket: jest.fn(),
   getCommentsForTicket: jest.fn(),
+  getRecentCommentsForTicket: jest.fn(),
 }));
 const mockFindAccessibleTicket = jest.mocked(findAccessibleTicket);
 const mockGetCommentsForTicket = jest.mocked(getCommentsForTicket);
+const mockGetRecentCommentsForTicket = jest.mocked(getRecentCommentsForTicket);
 const mockCreateTicketComment = jest.mocked(createTicketComment);
 
 const comment = {
@@ -50,6 +54,29 @@ describe("ticket comment service", () => {
       "customer"
     );
     expect(mockGetCommentsForTicket).toHaveBeenCalledWith("ticket-1");
+  });
+
+  it("returns the latest comments in chronological order after access checking", async () => {
+    const olderComment = { ...comment, id: "comment-older" };
+    const newerComment = { ...comment, id: "comment-newer" };
+    mockFindAccessibleTicket.mockResolvedValue({ id: "ticket-1" });
+    mockGetRecentCommentsForTicket.mockResolvedValue([
+      newerComment,
+      olderComment,
+    ]);
+
+    await expect(
+      listRecentTicketComments("ticket-1", "agent-1", "agent", 10)
+    ).resolves.toEqual([olderComment, newerComment]);
+    expect(mockFindAccessibleTicket).toHaveBeenCalledWith(
+      "ticket-1",
+      "agent-1",
+      "agent"
+    );
+    expect(mockGetRecentCommentsForTicket).toHaveBeenCalledWith(
+      "ticket-1",
+      10
+    );
   });
 
   it.each([UserRole.agent, UserRole.admin])(
@@ -99,6 +126,36 @@ describe("ticket comment service", () => {
       "ticket-1",
       "customer-1",
       "Please try again."
+    );
+  });
+
+  it("allows an agent to add a comment to an accessible ticket", async () => {
+    const agentComment = {
+      ...comment,
+      authorId: "agent-1",
+      author: {
+        ...comment.author,
+        id: "agent-1",
+        name: "Agent",
+        email: "agent@example.com",
+        role: UserRole.agent,
+      },
+    };
+    mockFindAccessibleTicket.mockResolvedValue({ id: "ticket-1" });
+    mockCreateTicketComment.mockResolvedValue(agentComment);
+
+    await expect(
+      addTicketComment("ticket-1", "Agent reply.", "agent-1", UserRole.agent)
+    ).resolves.toEqual(agentComment);
+    expect(mockFindAccessibleTicket).toHaveBeenCalledWith(
+      "ticket-1",
+      "agent-1",
+      UserRole.agent
+    );
+    expect(mockCreateTicketComment).toHaveBeenCalledWith(
+      "ticket-1",
+      "agent-1",
+      "Agent reply."
     );
   });
 

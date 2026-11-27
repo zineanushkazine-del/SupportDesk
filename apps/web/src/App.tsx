@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import {
   Routes,
   Route,
@@ -6,6 +6,7 @@ import {
   useNavigate,
   useParams,
   Link,
+  useLocation,
 } from "react-router-dom";
 import { useAuth } from "./features/auth/hooks/useAuth";
 import LoginForm from "./features/auth/components/LoginForm";
@@ -15,15 +16,25 @@ import AdminLayout from "./features/admin/components/AdminLayout";
 import AdminDashboard from "./features/admin/components/AdminDashboard";
 import AdminTicketsPage from "./features/admin/components/AdminTicketsPage";
 import AdminUsersPage from "./features/admin/components/AdminUsersPage";
+import AgentLayout from "./features/agent/components/AgentLayout";
+import AgentDashboard from "./features/agent/components/AgentDashboard";
+import AgentTicketsPage from "./features/agent/components/AgentTicketsPage";
 import type { AdminUser } from "./features/admin/api/admin.api";
+import type { AuthUser } from "./features/auth/api/auth.api";
 import {
+  suggestTicketCategoryAndPriority,
   type CreateTicketInput,
   type Ticket,
-  type TicketStatus,
+  type TicketCategorizationSuggestion,
 } from "./features/tickets/api/tickets.api";
 import { useTicketDashboard } from "./features/tickets/hooks/useTicketDashboard";
 import TicketList from "./features/tickets/components/TicketList";
+import TicketAnalytics from "./features/tickets/components/TicketAnalytics";
+import Button from "./components/ui/Button";
+import Field from "./components/ui/Field";
+import Modal from "./components/ui/Modal";
 import "./App.css";
+import "./DashboardRedesign.css";
 
 function BrandMark() {
   return (
@@ -41,10 +52,6 @@ interface DashboardUser {
   name: string;
   email: string;
   role: string;
-}
-
-function formatStatus(status: TicketStatus) {
-  return status.replaceAll("_", " ");
 }
 
 function formatActivityDate(date: string) {
@@ -65,6 +72,16 @@ function getUserInitials(name: string) {
     .join("");
 }
 
+function getUserHome(role: AuthUser["role"] | undefined) {
+  if (role === "admin") {
+    return "/admin";
+  }
+  if (role === "agent") {
+    return "/agent";
+  }
+  return "/dashboard";
+}
+
 function CreateTicketDialog({
   onClose,
   onSubmit,
@@ -74,35 +91,81 @@ function CreateTicketDialog({
   onSubmit: (input: CreateTicketInput) => Promise<Ticket>;
   onCreated: () => void;
 }) {
-  const dialogRef = useRef<HTMLDialogElement>(null);
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
   const [priority, setPriority] = useState<CreateTicketInput["priority"]>("P3");
+  const [category, setCategory] = useState("");
+  const [categoryOptions, setCategoryOptions] = useState<string[]>([]);
+  const [categorizationSuggestion, setCategorizationSuggestion] =
+    useState<TicketCategorizationSuggestion | null>(null);
+  const [categorizationLoading, setCategorizationLoading] = useState(false);
+  const [categorizationError, setCategorizationError] = useState<string | null>(
+    null
+  );
+  const [categorizationMessage, setCategorizationMessage] = useState<
+    string | null
+  >(null);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  useEffect(() => {
-    const dialog = dialogRef.current;
-    if (dialog && !dialog.open) {
-      dialog.showModal();
+  const clearCategorizationResult = () => {
+    setCategorizationSuggestion(null);
+    setCategorizationError(null);
+    setCategorizationMessage(null);
+  };
+
+  const handleCategorization = async () => {
+    if (
+      !title.trim() ||
+      !description.trim() ||
+      categorizationLoading ||
+      submitting
+    ) {
+      return;
     }
 
-    return () => {
-      if (dialog?.open) {
-        dialog.close();
-      }
-    };
-  }, []);
+    setCategorizationLoading(true);
+    clearCategorizationResult();
+
+    try {
+      const suggestion = await suggestTicketCategoryAndPriority({
+        title,
+        description,
+      });
+      setCategoryOptions(suggestion.categoryOptions);
+      setCategorizationSuggestion(suggestion);
+    } catch (requestError) {
+      setCategorizationError(
+        requestError instanceof Error
+          ? requestError.message
+          : "Unable to suggest a category and priority. Please try again."
+      );
+    } finally {
+      setCategorizationLoading(false);
+    }
+  };
 
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+    const trimmedTitle = title.trim();
+    const trimmedDescription = description.trim();
+
+    if (!trimmedTitle || !trimmedDescription) {
+      setError("Please enter both a subject and description.");
+      return;
+    }
+
     setSubmitting(true);
     setError(null);
 
     try {
-      await onSubmit({ title, description, priority });
+      await onSubmit({
+        title: trimmedTitle,
+        description: trimmedDescription,
+        priority,
+        ...(category ? { category } : {}),
+      });
       onCreated();
-      dialogRef.current?.close();
     } catch (requestError) {
       setError(
         requestError instanceof Error
@@ -115,318 +178,478 @@ function CreateTicketDialog({
   };
 
   return (
-    <dialog
-      ref={dialogRef}
+    <Modal
+      open
+      onClose={onClose}
+      titleId="create-ticket-title"
+      descriptionId="create-ticket-description"
       className="ticket-dialog"
-      aria-labelledby="create-ticket-title"
-      onClose={() => {
-        if (!dialogRef.current?.open) {
-          onClose();
-        }
-      }}
-      onClick={(event) => {
-        if (event.target === event.currentTarget) {
-          dialogRef.current?.close();
-        }
-      }}
     >
       <div className="ticket-dialog-header">
         <div>
           <span className="dialog-eyebrow">SUPPORT REQUEST</span>
           <h2 id="create-ticket-title">Create a new ticket</h2>
-          <p>Tell us what you need help with and our team will take it from here.</p>
+          <p id="create-ticket-description">Tell us what you need help with and our team will take it from here.</p>
         </div>
-        <button className="dialog-close" type="button" onClick={() => dialogRef.current?.close()} aria-label="Close dialog">
+        <Button className="dialog-close" variant="secondary" size="sm" iconOnly type="button" onClick={onClose} aria-label="Close dialog">
           <svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="m5 5 10 10M15 5 5 15" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" /></svg>
-        </button>
+        </Button>
       </div>
       <form className="ticket-form" onSubmit={handleSubmit}>
-        <label htmlFor="ticket-title">Subject</label>
-        <input
+        <Field
           id="ticket-title"
+          label="Subject"
+          variant="default"
+          type="text"
           autoFocus
           required
           maxLength={200}
           value={title}
-          onChange={(event) => setTitle(event.target.value)}
+          disabled={submitting || categorizationLoading}
+          onChange={(event) => {
+            setTitle(event.target.value);
+            clearCategorizationResult();
+          }}
           placeholder="A short summary of your issue"
+          aria-describedby={error ? "ticket-form-error" : undefined}
         />
-        <label htmlFor="ticket-description">How can we help?</label>
-        <textarea
+        <Field
           id="ticket-description"
+          label="How can we help?"
+          as="textarea"
+          variant="default"
           required
           rows={5}
           value={description}
-          onChange={(event) => setDescription(event.target.value)}
+          disabled={submitting || categorizationLoading}
+          onChange={(event) => {
+            setDescription(event.target.value);
+            clearCategorizationResult();
+          }}
           placeholder="Share the details our team should know..."
+          aria-describedby={error ? "ticket-form-error" : undefined}
         />
-        <label htmlFor="ticket-priority">Priority</label>
-        <select id="ticket-priority" value={priority} onChange={(event) => setPriority(event.target.value as CreateTicketInput["priority"])}>
+        <Button
+          type="button"
+          variant="secondary"
+          size="sm"
+          className="ticket-ai-suggest-button"
+          loading={categorizationLoading}
+          loadingLabel="Suggesting..."
+          disabled={
+            submitting || categorizationLoading || !title.trim() || !description.trim()
+          }
+          onClick={() => void handleCategorization()}
+        >
+          <svg viewBox="0 0 20 20" fill="none" aria-hidden="true">
+            <path
+              d="m10 2 1.65 5.35L17 9l-5.35 1.65L10 16l-1.65-5.35L3 9l5.35-1.65L10 2Z"
+              stroke="currentColor"
+              strokeWidth="1.5"
+              strokeLinejoin="round"
+            />
+            <path
+              d="m16 13 .8 2.2L19 16l-2.2.8L16 19l-.8-2.2L13 16l2.2-.8L16 13Z"
+              fill="currentColor"
+            />
+          </svg>
+          Suggest Category &amp; Priority with AI
+        </Button>
+        {categorizationLoading && (
+          <p className="ticket-ai-status" role="status" aria-live="polite">
+            Analyzing the ticket details...
+          </p>
+        )}
+        {categorizationError && (
+          <p className="ticket-form-error" role="alert">
+            {categorizationError}
+          </p>
+        )}
+        {categorizationSuggestion && (
+          <section
+            className="ticket-ai-suggestion"
+            aria-labelledby="ticket-ai-suggestion-title"
+          >
+            <h3 id="ticket-ai-suggestion-title">AI suggestions</h3>
+            <dl>
+              <div>
+                <dt>Category</dt>
+                <dd>
+                  {categorizationSuggestion.category ??
+                    "No matching category available"}
+                </dd>
+              </div>
+              <div>
+                <dt>Priority</dt>
+                <dd>
+                  {categorizationSuggestion.priority} -{" "}
+                  {{
+                    P1: "Urgent",
+                    P2: "High",
+                    P3: "Normal",
+                    P4: "Low",
+                  }[categorizationSuggestion.priority]}
+                </dd>
+              </div>
+            </dl>
+            <p>{categorizationSuggestion.rationale}</p>
+            {categoryOptions.length === 0 && (
+              <p className="ticket-ai-empty">
+                No ticket categories are configured. You can still apply the
+                priority suggestion.
+              </p>
+            )}
+            <div className="ticket-ai-actions">
+              <Button
+                type="button"
+                variant="primary"
+                size="sm"
+                onClick={() => {
+                  setCategory(categorizationSuggestion.category ?? "");
+                  setPriority(categorizationSuggestion.priority);
+                  setCategorizationSuggestion(null);
+                  setCategorizationMessage(
+                    "Suggestions applied. Review the form before submitting."
+                  );
+                }}
+              >
+                Apply suggestions
+              </Button>
+              <Button
+                type="button"
+                variant="secondary"
+                size="sm"
+                onClick={() => {
+                  setCategorizationSuggestion(null);
+                  setCategorizationMessage("Suggestions dismissed.");
+                }}
+              >
+                Dismiss
+              </Button>
+            </div>
+          </section>
+        )}
+        {categorizationMessage && (
+          <p className="ticket-ai-status" role="status">
+            {categorizationMessage}
+          </p>
+        )}
+        {categoryOptions.length > 0 && (
+          <Field
+            id="ticket-category"
+            label="Category"
+            as="select"
+            variant="default"
+            value={category}
+            disabled={submitting || categorizationLoading}
+            onChange={(event) => setCategory(event.target.value)}
+          >
+            <option value="">No category</option>
+            {categoryOptions.map((option) => (
+              <option value={option} key={option}>
+                {option}
+              </option>
+            ))}
+          </Field>
+        )}
+        <Field
+          id="ticket-priority"
+          label="Priority"
+          as="select"
+          variant="default"
+          value={priority}
+          disabled={submitting || categorizationLoading}
+          onChange={(event) => setPriority(event.target.value as CreateTicketInput["priority"])}
+          aria-describedby={error ? "ticket-form-error" : undefined}
+        >
           <option value="P4">Low</option>
           <option value="P3">Normal</option>
           <option value="P2">High</option>
           <option value="P1">Urgent</option>
-        </select>
-        {error && <p className="ticket-form-error" role="alert">{error}</p>}
+        </Field>
+        {error && <p id="ticket-form-error" className="ticket-form-error" role="alert">{error}</p>}
         <div className="ticket-form-actions">
-          <button type="button" className="secondary-button" onClick={() => dialogRef.current?.close()} disabled={submitting}>Cancel</button>
-          <button type="submit" className="dashboard-primary-button" disabled={submitting}>
-            {submitting ? "Submitting..." : "Submit ticket"}
-            {!submitting && <span aria-hidden="true">→</span>}
-          </button>
+          <Button type="button" variant="secondary" size="sm" className="secondary-button" onClick={onClose} disabled={submitting}>Cancel</Button>
+          <Button type="submit" variant="primary" size="sm" className="dashboard-primary-button" loading={submitting} loadingLabel="Submitting...">
+            Submit ticket
+            <span aria-hidden="true">→</span>
+          </Button>
         </div>
       </form>
-    </dialog>
+    </Modal>
   );
 }
 
 function Dashboard({ user, logout }: { user: DashboardUser; logout: () => void }) {
   const [ticketDialogOpen, setTicketDialogOpen] = useState(false);
   const [ticketCreated, setTicketCreated] = useState(false);
- const {
-  data,
-  loading,
-  error,
-  filters,
-  updateFilters,
-  refresh,
-  submitTicket,
-} = useTicketDashboard();
+  const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [search, setSearch] = useState("");
+  const {
+    data,
+    loading,
+    error,
+    filters,
+    updateFilters,
+    refresh,
+    submitTicket,
+  } = useTicketDashboard();
 
   const activities = (data?.recentTickets ?? [])
-    .flatMap((ticket) => {
-      const entries = [{
-        key: `${ticket.id}-created`,
-        ticket,
-        action: "Ticket created",
-        date: ticket.createdAt,
-      }];
-
-      if (new Date(ticket.updatedAt).getTime() > new Date(ticket.createdAt).getTime()) {
-        entries.push({
-          key: `${ticket.id}-updated`,
-          ticket,
-          action: "Ticket updated",
-          date: ticket.updatedAt,
-        });
-      }
-
-      return entries;
-    })
-    .sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime())
+    .map((ticket) => ({
+      ticket,
+      action: ticket.createdAt === ticket.updatedAt ? "Ticket created" : "Ticket updated",
+      date: ticket.updatedAt,
+    }))
     .slice(0, 5);
 
+  const closeSidebar = () => setSidebarOpen(false);
+
+  useEffect(() => {
+    if (!ticketCreated) {
+      return;
+    }
+    const timer = window.setTimeout(() => {
+      setTicketCreated(false);
+    }, 5000);
+    return () => {
+      window.clearTimeout(timer);
+    };
+  }, [ticketCreated]);
+
   return (
-    <div className="dashboard-shell">
-      <aside className="dashboard-sidebar">
+    <div className="dashboard-shell redesign-shell">
+      {sidebarOpen && (
+        <button
+          className="sidebar-backdrop"
+          type="button"
+          aria-label="Close navigation"
+          onClick={closeSidebar}
+        />
+      )}
+      <aside className={`dashboard-sidebar redesign-sidebar${sidebarOpen ? " is-open" : ""}`}>
         <Link className="brand-lockup dashboard-brand" to="/dashboard">
           <BrandMark />
-          <span>SupportDesk</span>
+          <span><strong>SupportDesk</strong><small>Customer Panel</small></span>
         </Link>
-        <p className="sidebar-label">WORKSPACE</p>
+        <Button
+          type="button"
+          variant="ghost"
+          size="sm"
+          className="sidebar-close-button"
+          aria-label="Close navigation"
+          onClick={closeSidebar}
+        >
+          <svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="m5 5 10 10M15 5 5 15" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" /></svg>
+        </Button>
+        <p className="sidebar-label">MAIN MENU</p>
         <nav className="side-nav" aria-label="Dashboard navigation">
           <a className="side-nav-link active" href="#overview" aria-current="page">
             <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="4" y="4" width="6.5" height="6.5" rx="1.5" stroke="currentColor" strokeWidth="1.7" /><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.5" stroke="currentColor" strokeWidth="1.7" /><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.5" stroke="currentColor" strokeWidth="1.7" /><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.5" stroke="currentColor" strokeWidth="1.7" /></svg>
-            Overview
+            Dashboard
           </a>
-          <a className="side-nav-link" href="#recent-activity">
+          <a className="side-nav-link" href="#my-tickets" onClick={closeSidebar}>
             <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4.5 12a7.5 7.5 0 1 0 2.2-5.3L4.5 9" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" /><path d="M4.5 4.8V9h4.2M12 7.5V12l3 1.8" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" /></svg>
-            My tickets
+            My Tickets
           </a>
-          <a className="side-nav-link" href="#account">
-            <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="8" r="3.5" stroke="currentColor" strokeWidth="1.7" /><path d="M4.5 20c.5-3.5 3.4-5.5 7.5-5.5s7 2 7.5 5.5" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" /></svg>
-            My account
+          <button type="button" className="side-nav-link" onClick={() => { setTicketDialogOpen(true); closeSidebar(); }}>
+            <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="3" stroke="currentColor" strokeWidth="1.7" /><path d="M12 8v8M8 12h8" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" /></svg>
+            Create Ticket
+          </button>
+          <a className="side-nav-link" href="#customer-global-search" onClick={closeSidebar}>
+            <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.8" stroke="currentColor" strokeWidth="1.7" /><path d="m16 16 4 4" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" /></svg>
+            Search
           </a>
         </nav>
-        <div className="sidebar-bottom">
-          <div className="sidebar-help-icon" aria-hidden="true">?</div>
-          <div><strong>Need a hand?</strong><span>Your support team is here to help.</span></div>
+        <div className="sidebar-footer">
+          <a className="side-nav-link" href="#recent-activity" onClick={closeSidebar}>
+            <span className="sidebar-help-icon" aria-hidden="true">?</span> Help &amp; Support
+          </a>
+          <Button type="button" variant="secondary" size="sm" onClick={logout} className="sidebar-logout-button">
+            <svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M8 3.5H4.5v13H8M11.5 6.5 15 10l-3.5 3.5M7.5 10H15" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" /></svg>
+            Log out
+          </Button>
         </div>
-        <button type="button" onClick={logout} className="sidebar-logout-button">
-          <svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M8 3.5H4.5v13H8M11.5 6.5 15 10l-3.5 3.5M7.5 10H15" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" /></svg>
-          Log out
-        </button>
       </aside>
 
       <div className="dashboard-main">
         <header className="dashboard-header">
-          <div className="mobile-dashboard-brand"><BrandMark /><span>SupportDesk</span></div>
-          <span className="header-context">Customer workspace</span>
-          <div className="header-spacer" />
-          <div className="user-chip">
-            <span className="avatar" aria-hidden="true">{getUserInitials(user.name)}</span>
-            <span className="user-chip-copy"><span className="user-chip-name">{user.name}</span><span className="user-chip-role">{user.role}</span></span>
-          </div>
-          <button type="button" onClick={logout} className="logout-button">
-            <svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M8 3.5H4.5v13H8M11.5 6.5 15 10l-3.5 3.5M7.5 10H15" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" /></svg>
-            Log out
-          </button>
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            className="workspace-nav-toggle"
+            aria-label="Open navigation"
+            aria-expanded={sidebarOpen}
+            onClick={() => setSidebarOpen((open) => !open)}
+          >
+            <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" /></svg>
+            <span className="sr-only">Open navigation</span>
+          </Button>
+          <form
+            className="workspace-search"
+            onSubmit={(event) => {
+              event.preventDefault();
+              updateFilters({ search: search.trim() || undefined, page: 1 });
+              document.getElementById("my-tickets")?.scrollIntoView({ behavior: "smooth" });
+            }}
+          >
+            <Field
+              id="customer-global-search"
+              label="Search tickets"
+              labelHidden
+              variant="filter"
+              as="input"
+              type="search"
+              value={search}
+              onChange={(event) => setSearch(event.target.value)}
+              placeholder="Search tickets..."
+            />
+            <button type="submit" aria-label="Search tickets">
+              <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.8" stroke="currentColor" strokeWidth="1.8" /><path d="m16 16 4 4" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" /></svg>
+            </button>
+          </form>
+          <span className="header-spacer" />
+          <span className="header-notification" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none"><path d="M18 9a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" /></svg>
+          </span>
+          <details className="profile-menu">
+            <summary className="user-chip">
+              <span className="avatar" aria-hidden="true">{getUserInitials(user.name)}</span>
+              <span className="user-chip-copy"><span className="user-chip-name">{user.name}</span><span className="user-chip-role">{user.role}</span></span>
+              <svg className="profile-chevron" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="m4 6 4 4 4-4" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" /></svg>
+            </summary>
+            <div className="profile-menu-content">
+              <strong>{user.name}</strong>
+              <span>{user.email}</span>
+              <Button type="button" variant="secondary" size="sm" onClick={logout}>Log out</Button>
+            </div>
+          </details>
         </header>
 
         <main className="dashboard-content" id="overview">
-          <section className="welcome-card" aria-labelledby="welcome-title">
-            <div className="welcome-card-copy">
-              <span className="welcome-pill"><span /> SUPPORT, SIMPLIFIED</span>
-              <h2 id="welcome-title">Welcome back, {user.name}!</h2>
-              <p>Stay on top of your requests and get help whenever you need it.</p>
-              <p>Every request has a dedicated place. Create a ticket and our support team will be in touch.</p>
-              <button type="button" className="dashboard-primary-button welcome-create-button" onClick={() => setTicketDialogOpen(true)}>
-                <svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M10 4v12M4 10h12" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" /></svg>
-                Create new ticket
-              </button>
+          <section className="workspace-welcome" aria-labelledby="welcome-title">
+            <div>
+              <h1 id="welcome-title">Welcome back, {user.name}!</h1>
+              <p>Here’s an overview of your support tickets.</p>
             </div>
-            <div className="welcome-art" aria-hidden="true">
-              <svg className="welcome-illustration" viewBox="0 0 360 260" fill="none">
-                <circle cx="187" cy="130" r="115" fill="white" fillOpacity=".08" />
-                <circle cx="187" cy="130" r="88" stroke="white" strokeOpacity=".2" />
-                <rect x="76" y="39" width="207" height="154" rx="17" fill="#fff" fillOpacity=".96" />
-                <rect x="88" y="51" width="183" height="130" rx="10" fill="#F2ECFC" />
-                <path d="M88 61a10 10 0 0 1 10-10h163a10 10 0 0 1 10 10v12H88V61Z" fill="#E9DDFB" />
-                <circle cx="101" cy="62" r="3" fill="#8955E9" fillOpacity=".75" />
-                <circle cx="112" cy="62" r="3" fill="#8955E9" fillOpacity=".45" />
-                <circle cx="123" cy="62" r="3" fill="#8955E9" fillOpacity=".28" />
-                <circle cx="152" cy="112" r="26" fill="#DCCAF6" />
-                <path d="M137 111c0-10 6-17 15-17s15 7 15 17v4h-30v-4Z" fill="#6D3CCB" />
-                <circle cx="152" cy="109" r="9" fill="#F8F3FF" />
-                <path d="M125 151c3-16 13-24 27-24s24 8 27 24v8h-54v-8Z" fill="#8955E9" />
-                <path d="M136 101a16 16 0 0 1 32 0" stroke="#5425A8" strokeWidth="4" strokeLinecap="round" />
-                <rect x="132" y="99" width="5" height="13" rx="2.5" fill="#5425A8" />
-                <rect x="167" y="99" width="5" height="13" rx="2.5" fill="#5425A8" />
-                <rect x="194" y="91" width="62" height="10" rx="5" fill="#fff" />
-                <rect x="194" y="108" width="49" height="7" rx="3.5" fill="#D7C6F0" />
-                <rect x="194" y="121" width="56" height="7" rx="3.5" fill="#D7C6F0" />
-                <rect x="194" y="140" width="47" height="21" rx="7" fill="#6D3CCB" />
-                <path d="M65 193h229l-18 17H83l-18-17Z" fill="#E9DDFB" />
-                <path d="M65 193h229" stroke="white" strokeOpacity=".7" strokeWidth="2" />
-                <rect x="144" y="198" width="70" height="4" rx="2" fill="#C5ADEB" />
-                <path d="m306 65 4 9 9 4-9 4-4 9-4-9-9-4 9-4 4-9Z" fill="#DCCAF6" />
-                <circle cx="66" cy="127" r="7" fill="#DCCAF6" />
-                <circle cx="303" cy="163" r="5" fill="#fff" fillOpacity=".8" />
-              </svg>
-            </div>
+            <Button type="button" variant="primary" size="md" onClick={() => setTicketDialogOpen(true)}>
+              <svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M10 4v12M4 10h12" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" /></svg>
+              Create Ticket
+            </Button>
           </section>
 
-          <section className="ticket-stats-section" aria-labelledby="ticket-stats-title" aria-busy={loading}>
-            <div className="section-heading">
-              <div><h2 id="ticket-stats-title">Your tickets</h2><p>A live snapshot of your support requests.</p></div>
-              <a href="#recent-activity" className="section-text-link">View recent activity <span aria-hidden="true">→</span></a>
+          {error && (
+            <div className="dashboard-error" role="alert">
+              <span>{error}</span>
+              <Button type="button" variant="ghost" size="sm" onClick={() => void refresh()}>Try again</Button>
             </div>
-            {error && (
-              <div className="dashboard-error" role="alert">
-                <span>{error}</span>
-                <button type="button" onClick={() => void refresh()}>Try again</button>
-              </div>
-            )}
-            <div className="ticket-stats-grid">
-              {[
-                { label: "Total tickets", value: data?.totals.total, kind: "total", icon: <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M6 4.5h12A2.5 2.5 0 0 1 20.5 7v10a2.5 2.5 0 0 1-2.5 2.5H6A2.5 2.5 0 0 1 3.5 17V7A2.5 2.5 0 0 1 6 4.5Z" stroke="currentColor" strokeWidth="1.7" /><path d="M8 9h8M8 13h8M8 17h4" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" /></svg> },
-                { label: "Open tickets", value: data?.totals.open, kind: "open", icon: <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="12" r="8.5" stroke="currentColor" strokeWidth="1.7" /><path d="M12 7.5V12l3 2" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" /></svg> },
-                { label: "In progress", value: data?.totals.inProgress, kind: "progress", icon: <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 16.5h3l2.2-8 3.6 10 2.2-7H20" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" /></svg> },
-                { label: "Resolved tickets", value: data?.totals.resolved, kind: "resolved", icon: <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 3.5 19 6v5.3c0 4.2-2.9 7.7-7 9.2-4.1-1.5-7-5-7-9.2V6l7-2.5Z" stroke="currentColor" strokeWidth="1.7" strokeLinejoin="round" /><path d="m9 12 2 2 4-4" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" /></svg> },
-              ].map((stat) => (
-                <article className={`ticket-stat-card stat-${stat.kind}`} key={stat.kind}>
-                  <span className="ticket-stat-icon">{stat.icon}</span>
-                  <span className="ticket-stat-label">{stat.label}</span>
-                  {loading && !data ? (
-                    <span className="stat-skeleton" aria-label="Loading ticket count" />
+          )}
+
+          <section className="ticket-stats-grid" aria-label="Ticket totals" aria-busy={loading}>
+            {[
+              { label: "My Tickets", value: data?.totals.total, color: "blue", icon: "ticket" },
+              { label: "Resolved", value: data?.totals.resolved, color: "green", icon: "check" },
+              { label: "In Progress", value: data?.totals.inProgress, color: "amber", icon: "clock" },
+              { label: "Open", value: data?.totals.open, color: "red", icon: "alert" },
+            ].map((stat) => (
+              <article className="ticket-stat-card" key={stat.label}>
+                <span className={`ticket-stat-icon stat-icon-${stat.color}`} aria-hidden="true">
+                  {stat.icon === "ticket" ? (
+                    <svg viewBox="0 0 24 24" fill="none"><path d="M4 8a2 2 0 0 0 0 4v4h16v-4a2 2 0 0 1 0-4V4H4v4Z" stroke="currentColor" strokeWidth="1.7" strokeLinejoin="round" /><path d="M12 7v2M12 12v2" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" /></svg>
+                  ) : stat.icon === "check" ? (
+                    <svg viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="8.5" stroke="currentColor" strokeWidth="1.7" /><path d="m8 12 2.5 2.5L16 9" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" /></svg>
+                  ) : stat.icon === "clock" ? (
+                    <svg viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="8.5" stroke="currentColor" strokeWidth="1.7" /><path d="M12 7v5l3 2" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" /></svg>
                   ) : (
-                    <strong>{stat.value ?? "—"}</strong>
+                    <svg viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="8.5" stroke="currentColor" strokeWidth="1.7" /><path d="M12 7v5M12 16v.1" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" /></svg>
                   )}
-                  <span className="ticket-stat-caption">{stat.kind === "total" ? "Across your account" : "Current status"}</span>
-                </article>
-              ))}
-            </div>
-          </section>
-          <section className="ticket-list-section" id="my-tickets">
- <TicketList
-  tickets={data?.recentTickets ?? []}
-  loading={loading}
-  error={error}
-  filters={filters}
-  total={data?.filteredTotal ?? 0}
-  onRetry={() => void refresh()}
-  onFiltersChange={updateFilters}
-/>
-</section>
-
-          <section className="dashboard-lower-grid">
-            <section className="activity-panel" id="recent-activity" aria-labelledby="activity-title" aria-busy={loading}>
-              <div className="panel-heading">
-                <div><span className="panel-eyebrow">LATEST UPDATES</span><h2 id="activity-title">Recent activity</h2><p>Updates from your support requests.</p></div>
-                <span className="panel-heading-icon" aria-hidden="true">
-                  <svg viewBox="0 0 24 24" fill="none"><path d="M4.5 12a7.5 7.5 0 1 0 2.2-5.3L4.5 9" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" /><path d="M4.5 4.8V9h4.2M12 7.5V12l3 1.8" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" /></svg>
                 </span>
+                <span className="ticket-stat-copy">
+                  <span className="ticket-stat-label">{stat.label}</span>
+                  <strong>{loading && !data ? "—" : stat.value ?? "—"}</strong>
+                </span>
+              </article>
+            ))}
+          </section>
+
+          {data && (
+            <TicketAnalytics
+              totals={data.totals}
+              tickets={data.analyticsTickets}
+              totalTicketCount={data.totals.total}
+            />
+          )}
+
+          <section className="dashboard-bottom-grid">
+            <section className="activity-panel dashboard-panel" id="recent-activity" aria-labelledby="activity-title" aria-busy={loading}>
+              <div className="panel-title-row">
+                <div><h2 id="activity-title">Recent Ticket Activity</h2><p>Latest updates on your requests.</p></div>
               </div>
               {loading && !data ? (
-                <p className="activity-message">Loading your latest ticket activity…</p>
+                <p className="activity-message">Loading recent activity...</p>
               ) : activities.length > 0 ? (
                 <ol className="activity-timeline">
-                  {activities.map((activity) => (
-                    <li className="activity-item" key={activity.key}>
-                      <span className={`activity-marker activity-${activity.ticket.status}`} aria-hidden="true" />
+                  {activities.map(({ ticket, action, date }) => (
+                    <li className="activity-item" key={ticket.id}>
+                      <span className={`activity-marker activity-${ticket.status}`} aria-hidden="true" />
                       <div className="activity-body">
-                        <div className="activity-title-row"><strong>{activity.action}</strong><time dateTime={activity.date}>{formatActivityDate(activity.date)}</time></div>
-                        <p>{activity.ticket.title}</p>
-                        <div className="activity-meta">
-                          <span className={`ticket-status status-${activity.ticket.status}`}>{formatStatus(activity.ticket.status)}</span>
-                          <span>Priority {activity.ticket.priority}</span>
+                        <div className="activity-title-row">
+                          <Link
+                            className="dashboard-activity-link"
+                            to={`/tickets/${encodeURIComponent(ticket.id)}`}
+                          >
+                            {ticket.title}
+                          </Link>
+                          <time dateTime={date}>{formatActivityDate(date)}</time>
                         </div>
+                        <p>{action}</p>
                       </div>
                     </li>
                   ))}
                 </ol>
               ) : (
                 <div className="activity-empty">
-                  <span className="empty-ticket-icon" aria-hidden="true">
-                    <svg viewBox="0 0 24 24" fill="none"><path d="M6 4.5h12A2.5 2.5 0 0 1 20.5 7v10a2.5 2.5 0 0 1-2.5 2.5H6A2.5 2.5 0 0 1 3.5 17V7A2.5 2.5 0 0 1 6 4.5Z" stroke="currentColor" strokeWidth="1.7" /><path d="M8 9h8M8 13h5" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" /></svg>
-                  </span>
-                  <strong>{data?.totals.total === 0 ? "No tickets yet." : "No recent activity"}</strong>
-                  <p>{data?.totals.total === 0 ? "Create a support ticket and updates will show up here." : "Your recent ticket updates will appear here."}</p>
-                  {data?.totals.total === 0 && (
-                    <button type="button" className="dashboard-primary-button" onClick={() => setTicketDialogOpen(true)}>
-                      Create a ticket
-                    </button>
-                  )}
+                  <strong>No recent activity</strong>
+                  <p>Your ticket updates will appear here.</p>
                 </div>
               )}
             </section>
 
-            <div className="dashboard-side-column">
-              <section className="profile-card" id="account" aria-labelledby="profile-title">
-                <span className="profile-avatar" aria-hidden="true">{getUserInitials(user.name)}</span>
-                <div className="profile-details">
-                  <span className="panel-eyebrow">YOUR PROFILE</span>
-                  <h2 id="profile-title">{user.name}</h2>
-                  <p>{user.email}</p>
-                </div>
-                <span className="profile-role">{user.role}</span>
-              </section>
-              <aside className="quick-actions-panel" aria-labelledby="quick-actions-title">
-                <span className="panel-eyebrow">GET THINGS DONE</span>
-                <h2 id="quick-actions-title">Quick actions</h2>
-                <p>Jump straight to what you need.</p>
-                <button type="button" className="quick-action-card" onClick={() => setTicketDialogOpen(true)}>
-                  <span className="quick-action-icon quick-icon-blue" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><path d="M12 5v14M5 12h14" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" /></svg></span>
-                  <span><strong>Create a ticket</strong><small>Get help from our team</small></span>
-                  <span className="quick-action-arrow" aria-hidden="true">→</span>
-                </button>
-                <a className="quick-action-card" href="#recent-activity">
-                  <span className="quick-action-icon quick-icon-teal" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><path d="M6 4.5h12A2.5 2.5 0 0 1 20.5 7v10a2.5 2.5 0 0 1-2.5 2.5H6A2.5 2.5 0 0 1 3.5 17V7A2.5 2.5 0 0 1 6 4.5Z" stroke="currentColor" strokeWidth="1.7" /><path d="M8 9h8M8 13h8M8 17h4" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" /></svg></span>
-                  <span><strong>View my tickets</strong><small>See your latest requests</small></span>
-                  <span className="quick-action-arrow" aria-hidden="true">→</span>
-                </a>
-                <div className="support-note">
-                  <span aria-hidden="true">i</span>
-                  <p>Need help? Create a ticket and our team will follow up with you.</p>
-                </div>
-              </aside>
-            </div>
+            <section className="dashboard-panel recent-tickets-panel" id="my-tickets" aria-labelledby="recent-tickets-title">
+              <div className="panel-title-row">
+                <div><h2 id="recent-tickets-title">My Recent Tickets</h2><p>Search and manage your support requests.</p></div>
+                <a className="dashboard-view-all" href="#ticket-search">View All <span aria-hidden="true">→</span></a>
+              </div>
+              <TicketList
+                key={filters.search ?? "all"}
+                compact
+                tickets={data?.recentTickets ?? []}
+                loading={loading}
+                error={error}
+                filters={filters}
+                total={data?.filteredTotal ?? 0}
+                onRetry={() => void refresh()}
+                onFiltersChange={updateFilters}
+              />
+            </section>
           </section>
-
-          <footer className="dashboard-footer">Made for better support experiences.</footer>
+          <footer className="dashboard-footer">SupportDesk</footer>
         </main>
       </div>
-      {ticketCreated && <div className="ticket-success" role="status">Your ticket was submitted successfully.</div>}
+      {ticketCreated && (
+        <div className="ticket-success" role="status">
+          <span>Your ticket was submitted successfully.</span>
+          <button
+            type="button"
+            className="ticket-success-dismiss"
+            aria-label="Dismiss notification"
+            onClick={() => setTicketCreated(false)}
+          >
+            ×
+          </button>
+        </div>
+      )}
       {ticketDialogOpen && (
         <CreateTicketDialog
           onClose={() => setTicketDialogOpen(false)}
@@ -457,7 +680,39 @@ function CustomerTicketDetailsRoute({
     );
   }
 
+  if (user.role === "agent") {
+    return (
+      <Navigate
+        to={`/agent/tickets/${encodeURIComponent(ticketId ?? "")}`}
+        replace
+      />
+    );
+  }
+
   return <TicketDetails />;
+}
+
+function AgentTicketsRoute({
+  userId,
+  assignedOnly,
+}: {
+  userId: string;
+  assignedOnly: boolean;
+}) {
+  const location = useLocation();
+
+  return (
+    <AgentTicketsPage
+      key={`${location.pathname}${location.search}`}
+      userId={userId}
+      assignedOnly={assignedOnly}
+    />
+  );
+}
+
+function AdminTicketsRoute() {
+  const location = useLocation();
+  return <AdminTicketsPage key={location.search} />;
 }
 
 function AuthPages() {
@@ -474,7 +729,10 @@ function AuthPages() {
 
   const handleLogin = async (email: string, password: string) => {
     const result = await login(email, password);
-    navigate(result.user.role === "admin" ? "/admin" : "/dashboard");
+    if (!result) {
+      return;
+    }
+    navigate(getUserHome(result.user.role));
   };
 
   const handleRegister = async (
@@ -482,7 +740,10 @@ function AuthPages() {
     email: string,
     password: string
   ) => {
-    await register(name, email, password);
+    const result = await register(name, email, password);
+    if (!result) {
+      return;
+    }
     navigate("/login");
   };
 
@@ -490,7 +751,7 @@ function AuthPages() {
     return <main className="loading-screen" aria-live="polite"><span className="loading-mark"><BrandMark /></span><span>Getting your workspace ready...</span></main>;
   }
 
-  const userHome = user?.role === "admin" ? "/admin" : "/dashboard";
+  const userHome = getUserHome(user?.role);
 
   return (
     <Routes>
@@ -532,15 +793,50 @@ function AuthPages() {
       <Route
         path="/dashboard"
         element={
-          user && user.role !== "admin" ? (
+          user?.role === "customer" ? (
             <Dashboard user={user} logout={logout} />
           ) : user ? (
-            <Navigate to="/admin" replace />
+            <Navigate to={userHome} replace />
           ) : (
             <Navigate to="/login" replace />
           )
         }
       />
+
+      <Route
+        path="/agent"
+        element={
+          user?.role === "agent" ? (
+            <AgentLayout user={user} logout={logout} />
+          ) : user ? (
+            <Navigate to={userHome} replace />
+          ) : (
+            <Navigate to="/login" replace />
+          )
+        }
+      >
+        <Route index element={user?.role === "agent" ? <AgentDashboard user={user} /> : null} />
+        <Route
+          path="tickets"
+          element={
+            user?.role === "agent" ? (
+              <AgentTicketsRoute userId={user.id} assignedOnly />
+            ) : null
+          }
+        />
+        <Route
+          path="all-tickets"
+          element={
+            user?.role === "agent" ? (
+              <AgentTicketsRoute userId={user.id} assignedOnly={false} />
+            ) : null
+          }
+        />
+        <Route
+          path="tickets/:ticketId"
+          element={user?.role === "agent" ? <TicketDetails agentMode /> : null}
+        />
+      </Route>
 
       <Route
         path="/tickets/:ticketId"
@@ -566,10 +862,10 @@ function AuthPages() {
         }
       >
         <Route index element={<AdminDashboard />} />
-        <Route path="tickets" element={<AdminTicketsPage />} />
+        <Route path="tickets" element={<AdminTicketsRoute />} />
         <Route
           path="tickets/:ticketId"
-          element={<TicketDetails adminMode />}
+          element={<TicketDetails adminMode canSuggestReply />}
         />
         <Route
           path="users"

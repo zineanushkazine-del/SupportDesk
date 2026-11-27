@@ -1,0 +1,27 @@
+.agent-dashboard-page {
+  gap: 17px;
+}
+
+.agent-dashboard-page .workspace-welcome {
+  margin-bottom: 0;
+}
+
+.agent-dashboard-bottom {
+  grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr);
+}
+
+.agent-recent-ticket-table a,
+.admin-activity-list a {
+  color: var(--color-primary);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.agent-recent-ticket-table a:hover,
+.admin-activity-list a:hover {
+  text-decoration: underline;
+}
+
+.agent-dashboard-page .admin-dashboard-empty {
+  color: var(--color-text-secondary);
+}

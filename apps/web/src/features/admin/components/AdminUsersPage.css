@@ -19,47 +19,18 @@
   gap: 9px;
 }
 
-.admin-user-filters input,
-.admin-user-filters select,
-.admin-user-edit input,
-.admin-user-edit select {
-  min-width: 0;
+.admin-user-filters .ui-field__control,
+.admin-user-edit .ui-field__control {
+  min-height: 37px;
   padding: 10px 12px;
-  border: 1px solid #e4ddec;
-  border-radius: 9px;
-  color: #312644;
-  background: #fff;
-  font: inherit;
   font-size: 12px;
 }
 
-.admin-user-filters input:focus,
-.admin-user-filters select:focus,
-.admin-user-edit input:focus,
-.admin-user-edit select:focus {
-  border-color: #9c79dc;
-  outline: 3px solid rgb(109 60 203 / 12%);
+.admin-user-edit .ui-field__label {
+  font-size: 10px;
 }
 
-.admin-user-filters button,
-.admin-user-save,
-.admin-user-pagination button {
-  padding: 10px 14px;
-  border: 0;
-  border-radius: 9px;
-  color: #fff;
-  background: #7544c8;
-  font: inherit;
-  font-size: 12px;
-  font-weight: 650;
-  cursor: pointer;
-}
 
-.admin-user-filters button:hover:not(:disabled),
-.admin-user-save:hover:not(:disabled),
-.admin-user-pagination button:hover:not(:disabled) {
-  background: #5f32ae;
-}
 
 .admin-user-error,
 .admin-user-success,
@@ -151,7 +122,7 @@
 }
 
 .admin-user-account small {
-  color: #938b9f;
+  color: var(--color-text-secondary);
   font-size: 10px;
 }
 
@@ -170,11 +141,6 @@
   font-weight: 600;
 }
 
-.admin-user-save:disabled,
-.admin-user-pagination button:disabled {
-  opacity: 0.55;
-  cursor: not-allowed;
-}
 
 .admin-user-pagination {
   display: flex;

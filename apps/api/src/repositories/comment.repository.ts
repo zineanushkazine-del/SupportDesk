@@ -33,6 +33,24 @@ export const getCommentsForTicket = (ticketId: string) => {
   });
 };
 
+export const getRecentCommentsForTicket = (ticketId: string, limit: number) => {
+  return prisma.comment.findMany({
+    where: { ticketId },
+    orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+    take: limit,
+    include: {
+      author: {
+        select: {
+          id: true,
+          name: true,
+          email: true,
+          role: true,
+        },
+      },
+    },
+  });
+};
+
 export const createTicketComment = (
   ticketId: string,
   authorId: string,

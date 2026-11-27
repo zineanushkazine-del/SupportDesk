@@ -1,0 +1,79 @@
+.ui-badge {
+  display: inline-flex;
+  align-items: center;
+  border-radius: 20px;
+  white-space: nowrap;
+  text-transform: capitalize;
+}
+
+.ui-badge--status.ui-badge--md {
+  padding: 6px 12px;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.ui-badge--status.ui-badge--details {
+  flex: 0 0 auto;
+  padding: 7px 12px;
+  font-size: 12px;
+  font-weight: 650;
+}
+
+.ui-badge--status.ui-badge--sm {
+  padding: 4px 7px;
+  font-size: 9px;
+  font-weight: 650;
+}
+
+.ui-badge--priority.ui-badge--md,
+.ui-badge--priority.ui-badge--details {
+  padding: 5px 11px;
+  font-size: 12px;
+  font-weight: 700;
+  text-transform: none;
+}
+
+.ui-badge--status-open {
+  color: var(--status-open-text);
+  background: var(--status-open-bg);
+}
+
+.ui-badge--status-in_progress {
+  color: var(--status-progress-text);
+  background: var(--status-progress-bg);
+}
+
+.ui-badge--status-waiting_on_customer {
+  color: var(--status-waiting-text);
+  background: var(--status-waiting-bg);
+}
+
+.ui-badge--status-resolved {
+  color: var(--status-resolved-text);
+  background: var(--status-resolved-bg);
+}
+
+.ui-badge--status-closed {
+  color: var(--status-closed-text);
+  background: var(--status-closed-bg);
+}
+
+.ui-badge--priority-p1 {
+  color: var(--priority-p1-text);
+  background: var(--priority-p1-bg);
+}
+
+.ui-badge--priority-p2 {
+  color: var(--priority-p2-text);
+  background: var(--priority-p2-bg);
+}
+
+.ui-badge--priority-p3 {
+  color: var(--color-purple-deep);
+  background: var(--color-purple-lavender);
+}
+
+.ui-badge--priority-p4 {
+  color: var(--status-resolved-text);
+  background: var(--status-resolved-bg);
+}

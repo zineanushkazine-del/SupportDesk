@@ -1,0 +1,130 @@
+.ui-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  border: 0;
+  border-radius: 10px;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 650;
+  line-height: 1;
+  text-decoration: none;
+  cursor: pointer;
+  transition:
+    transform 160ms ease,
+    border-color 160ms ease,
+    background 160ms ease,
+    box-shadow 160ms ease,
+    color 160ms ease,
+    filter 160ms ease;
+}
+
+.ui-button--sm {
+  min-height: 37px;
+  padding: 0 var(--space-3);
+}
+
+.ui-button--md {
+  min-height: 43px;
+  padding: 0 17px;
+}
+
+.ui-button--lg {
+  min-height: 49px;
+  padding: 0 var(--space-5);
+  margin-top: 9px;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.ui-button svg {
+  width: 17px;
+  height: 17px;
+}
+
+.ui-button--primary {
+  border: 1px solid var(--color-purple-primary);
+  color: var(--color-surface);
+  background: var(--color-purple-primary);
+  box-shadow: 0 5px 13px rgb(32 57 77 / 12%);
+}
+
+.ui-button--primary:hover:not(:disabled) {
+  transform: translateY(-1px);
+  background: var(--color-purple-hover);
+  box-shadow: 0 7px 16px rgb(32 57 77 / 16%);
+}
+
+.ui-button--primary:active:not(:disabled) {
+  transform: translateY(0);
+}
+
+.ui-button--secondary {
+  border: 1px solid var(--border-control);
+  color: var(--color-text-secondary);
+  background: var(--color-surface);
+}
+
+.ui-button--secondary:hover:not(:disabled) {
+  border-color: var(--border-purple-hover);
+  color: var(--color-primary);
+  background: var(--color-surface-page);
+}
+
+.ui-button--ghost {
+  border: 0;
+  color: var(--color-primary);
+  background: transparent;
+}
+
+.ui-button--ghost:hover:not(:disabled) {
+  color: var(--color-purple-hover);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.ui-button--icon {
+  width: 32px;
+  min-width: 32px;
+  height: 32px;
+  min-height: 32px;
+  padding: 0;
+  border-radius: 9px;
+}
+
+.ui-button:focus-visible {
+  outline: 3px solid var(--color-purple-soft);
+  outline-offset: 3px;
+}
+
+.ui-button:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.ui-button:disabled[aria-busy="true"] {
+  cursor: wait;
+}
+
+.ui-button__spinner {
+  width: 14px;
+  height: 14px;
+  flex: 0 0 auto;
+  border: 2px solid rgb(255 255 255 / 45%);
+  border-top-color: var(--color-surface);
+  border-radius: 50%;
+  animation: ui-button-spin 700ms linear infinite;
+}
+
+.ui-button--secondary .ui-button__spinner,
+.ui-button--ghost .ui-button__spinner {
+  border-color: rgb(71 125 159 / 20%);
+  border-top-color: var(--color-primary);
+}
+
+@keyframes ui-button-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}

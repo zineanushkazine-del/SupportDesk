@@ -1,23 +1,26 @@
 import { useState, type FormEvent } from "react";
 import { Link } from "react-router-dom";
 import type {
-  Ticket,
+  TicketListItem,
   TicketListOptions,
 } from "../api/tickets.api";
+import Button from "../../../components/ui/Button";
+import Field from "../../../components/ui/Field";
+import Badge from "../../../components/ui/Badge";
+import Pagination from "../../../components/ui/Pagination";
+import StatusMessage from "../../../components/ui/StatusMessage";
+import Table, { type TableColumn } from "../../../components/ui/Table";
 import "./TicketList.css";
 
 interface TicketListProps {
-  tickets: Ticket[];
+  tickets: TicketListItem[];
   loading: boolean;
   error: string | null;
   filters: TicketListOptions;
   total: number;
   onRetry: () => void;
   onFiltersChange: (updates: Partial<TicketListOptions>) => void;
-}
-
-function formatStatus(status: Ticket["status"]) {
-  return status.replaceAll("_", " ");
+  compact?: boolean;
 }
 
 export default function TicketList({
@@ -28,12 +31,38 @@ export default function TicketList({
   total,
   onRetry,
   onFiltersChange,
+  compact = false,
 }: TicketListProps) {
   const [search, setSearch] = useState(filters.search ?? "");
 
   const currentPage = filters.page ?? 1;
   const pageSize = filters.limit ?? 8;
   const totalPages = Math.max(1, Math.ceil(total / pageSize));
+  const columns: TableColumn<TicketListItem>[] = [
+    {
+      key: "id",
+      header: "Ticket ID",
+      render: (ticket) => ticket.id,
+    },
+    {
+      key: "subject",
+      header: "Subject",
+      rowHeader: true,
+      render: (ticket) => (
+        <Link to={`/tickets/${encodeURIComponent(ticket.id)}`}>{ticket.title}</Link>
+      ),
+    },
+    {
+      key: "status",
+      header: "Status",
+      render: (ticket) => <Badge kind="status" status={ticket.status} size="sm" />,
+    },
+    {
+      key: "updated",
+      header: "Updated",
+      render: (ticket) => new Date(ticket.updatedAt).toLocaleDateString(),
+    },
+  ];
 
   const handleSearch = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -55,34 +84,44 @@ export default function TicketList({
 
   return (
     <section className="ticket-list-section">
-      <div className="ticket-list-heading">
-        <div>
-          <h2>My Tickets</h2>
-          <p>Search and manage your support requests.</p>
+      {!compact && (
+        <div className="ticket-list-heading">
+          <div>
+            <h2>My Tickets</h2>
+            <p>Search and manage your support requests.</p>
+          </div>
+          <span className="ticket-count">{total} tickets</span>
         </div>
-        <span className="ticket-count">{total} tickets</span>
-      </div>
+      )}
 
       <form className="ticket-filters" onSubmit={handleSearch}>
-        <input
+        <Field
+          id="ticket-search"
+          label="Search tickets"
+          labelHidden
+          variant="filter"
+          as="input"
           type="search"
           placeholder="Search tickets..."
           value={search}
           onChange={(event) => setSearch(event.target.value)}
-          aria-label="Search tickets"
         />
 
-        <select
+        <Field
+          id="ticket-status-filter"
+          label="Filter by status"
+          labelHidden
+          as="select"
+          variant="filter"
           value={filters.status ?? ""}
           onChange={(event) =>
             onFiltersChange({
               status: (event.target.value || undefined) as
-                | Ticket["status"]
+                | TicketListItem["status"]
                 | undefined,
               page: 1,
             })
           }
-          aria-label="Filter by status"
         >
           <option value="">All statuses</option>
           <option value="open">Open</option>
@@ -90,47 +129,62 @@ export default function TicketList({
           <option value="waiting_on_customer">Waiting on customer</option>
           <option value="resolved">Resolved</option>
           <option value="closed">Closed</option>
-        </select>
+        </Field>
 
-        <select
+        <Field
+          id="ticket-priority-filter"
+          label="Filter by priority"
+          labelHidden
+          as="select"
+          variant="filter"
           value={filters.priority ?? ""}
           onChange={(event) =>
             onFiltersChange({
               priority: (event.target.value || undefined) as
-                | Ticket["priority"]
+                | TicketListItem["priority"]
                 | undefined,
               page: 1,
             })
           }
-          aria-label="Filter by priority"
         >
           <option value="">All priorities</option>
           <option value="P1">P1 - Urgent</option>
           <option value="P2">P2 - High</option>
           <option value="P3">P3 - Normal</option>
           <option value="P4">P4 - Low</option>
-        </select>
+        </Field>
 
-        <button type="submit">Search</button>
-        <button type="button" className="ticket-clear-button" onClick={handleClear}>
+        <Button type="submit" variant="primary" size="sm">Search</Button>
+        <Button type="button" variant="secondary" size="sm" className="ticket-clear-button" onClick={handleClear}>
           Clear
-        </button>
+        </Button>
       </form>
 
       {loading ? (
-        <p role="status">Loading your tickets...</p>
+        <StatusMessage variant="loading" as="p">
+          Loading your tickets...
+        </StatusMessage>
       ) : error ? (
-        <div role="alert" className="ticket-list-empty">
+        <StatusMessage variant="error" className="ticket-list-empty">
           <p>{error}</p>
-          <button type="button" onClick={onRetry}>
+          <Button type="button" variant="ghost" size="sm" onClick={onRetry}>
             Try again
-          </button>
-        </div>
+          </Button>
+        </StatusMessage>
       ) : tickets.length === 0 ? (
-        <div className="ticket-list-empty">
+        <StatusMessage variant="empty" className="ticket-list-empty">
           <h3>No tickets found</h3>
           <p>Try changing your search or filters.</p>
-        </div>
+        </StatusMessage>
+      ) : compact ? (
+        <Table
+          caption="My recent tickets"
+          rows={tickets}
+          columns={columns}
+          getRowKey={(ticket) => ticket.id}
+          emptyMessage="No tickets match these filters."
+          className="ticket-list-compact-table"
+        />
       ) : (
         <>
           <div className="ticket-list">
@@ -143,43 +197,26 @@ export default function TicketList({
               >
                 <div>
                   <h3>{ticket.title}</h3>
-                  <span className={`ticket-priority priority-${ticket.priority.toLowerCase()}`}>
-                    {ticket.priority}
-                  </span>
+                  <Badge kind="priority" priority={ticket.priority} />
                   <p>
                     Created:{" "}
                     {new Date(ticket.createdAt).toLocaleDateString()}
                   </p>
                 </div>
 
-                <span className={`ticket-status status-${ticket.status}`}>
-                  {formatStatus(ticket.status)}
-                </span>
+                <Badge kind="status" status={ticket.status} />
               </Link>
             ))}
           </div>
 
-          <div className="ticket-pagination">
-            <button
-              type="button"
-              disabled={currentPage <= 1 || loading}
-              onClick={() => onFiltersChange({ page: currentPage - 1 })}
-            >
-              Previous
-            </button>
-
-            <span>
-              Page {currentPage} of {totalPages}
-            </span>
-
-            <button
-              type="button"
-              disabled={currentPage >= totalPages || loading}
-              onClick={() => onFiltersChange({ page: currentPage + 1 })}
-            >
-              Next
-            </button>
-          </div>
+          <Pagination
+            className="ticket-pagination"
+            ariaLabel="Ticket pages"
+            currentPage={currentPage}
+            totalPages={totalPages}
+            disabled={loading}
+            onPageChange={(page) => onFiltersChange({ page })}
+          />
         </>
       )}
     </section>

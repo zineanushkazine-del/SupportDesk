@@ -5,7 +5,23 @@ import { csvToTickets } from "../../../../src/ticket";
 
 const prisma = new PrismaClient();
 
+const DEFAULT_CATEGORIES = [
+  "Login & Access",
+  "Billing",
+  "Technical",
+  "Account",
+  "Notification",
+] as const;
+
 async function main() {
+  for (const name of DEFAULT_CATEGORIES) {
+    await prisma.tag.upsert({
+      where: { name },
+      update: {},
+      create: { name },
+    });
+  }
+
   const csvPath = resolve(
     process.cwd(),
     "samples/support-tickets.csv"
@@ -21,9 +37,10 @@ async function main() {
   const existingCount = await prisma.ticket.count();
 
   if (existingCount > 0) {
-    throw new Error(
-      `Database already contains ${existingCount} tickets. Seed stopped to avoid duplicates.`
+    console.log(
+      `Ensured ${DEFAULT_CATEGORIES.length} ticket categories. Database already contains ${existingCount} tickets; skipped sample ticket seeding.`
     );
+    return;
   }
 
   const customer = await prisma.user.upsert({
@@ -32,7 +49,7 @@ async function main() {
     create: {
       name: "Demo Customer",
       email: "seed.customer@supportdesk.test",
-      passwordHash: "seed-only-demo-password",,
+      passwordHash: "seed-only-demo-password",
       role: "customer",
     },
   });

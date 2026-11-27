@@ -1,0 +1,122 @@
+[
+  {
+    "title": "Unable to reset my password",
+    "description": "I requested a password reset but never received the reset email.",
+    "expectedCategory": "Login & Access",
+    "expectedPriority": "P3"
+  },
+  {
+    "title": "Account locked after login attempts",
+    "description": "My account is locked and I cannot access my dashboard. I need access urgently for my work.",
+    "expectedCategory": "Login & Access",
+    "expectedPriority": "P2"
+  },
+  {
+    "title": "Cannot log in to my account",
+    "description": "The login page keeps showing invalid credentials even though my password is correct.",
+    "expectedCategory": "Login & Access",
+    "expectedPriority": "P3"
+  },
+  {
+    "title": "Login service unavailable",
+    "description": "All users in our organization are unable to log in. This is stopping our entire team from working.",
+    "expectedCategory": "Login & Access",
+    "expectedPriority": "P1"
+  },
+  {
+    "title": "Incorrect invoice amount",
+    "description": "My latest invoice includes an additional charge that I did not expect.",
+    "expectedCategory": "Billing",
+    "expectedPriority": "P3"
+  },
+  {
+    "title": "Payment failed",
+    "description": "My payment keeps failing even though my card is active and has sufficient balance.",
+    "expectedCategory": "Billing",
+    "expectedPriority": "P2"
+  },
+  {
+    "title": "Duplicate payment charged",
+    "description": "I was charged twice for the same subscription. Please help me resolve the duplicate charge.",
+    "expectedCategory": "Billing",
+    "expectedPriority": "P2"
+  },
+  {
+    "title": "Billing system down for all customers",
+    "description": "Customers cannot complete payments because the billing system is unavailable.",
+    "expectedCategory": "Billing",
+    "expectedPriority": "P1"
+  },
+  {
+    "title": "Application page not loading",
+    "description": "The dashboard stays blank after I sign in. I have tried refreshing the page.",
+    "expectedCategory": "Technical",
+    "expectedPriority": "P3"
+  },
+  {
+    "title": "Application crashes on startup",
+    "description": "The application crashes immediately when our team tries to open it.",
+    "expectedCategory": "Technical",
+    "expectedPriority": "P2"
+  },
+  {
+    "title": "Server outage affecting all users",
+    "description": "The main application server is down and none of our customers can use the service.",
+    "expectedCategory": "Technical",
+    "expectedPriority": "P1"
+  },
+  {
+    "title": "Slow dashboard performance",
+    "description": "The dashboard takes several minutes to load reports and sometimes times out.",
+    "expectedCategory": "Technical",
+    "expectedPriority": "P3"
+  },
+  {
+    "title": "Account profile information incorrect",
+    "description": "My profile displays an incorrect name and I cannot update it.",
+    "expectedCategory": "Account",
+    "expectedPriority": "P3"
+  },
+  {
+    "title": "Need to change account email",
+    "description": "I want to update the email address associated with my account.",
+    "expectedCategory": "Account",
+    "expectedPriority": "P4"
+  },
+  {
+    "title": "Account data missing",
+    "description": "Important information has disappeared from my account and I need help recovering it.",
+    "expectedCategory": "Account",
+    "expectedPriority": "P2"
+  },
+  {
+    "title": "Unable to access account settings",
+    "description": "The account settings page displays an error whenever I try to open it.",
+    "expectedCategory": "Account",
+    "expectedPriority": "P3"
+  },
+  {
+    "title": "Notifications not received",
+    "description": "I am not receiving email notifications when new ticket updates are posted.",
+    "expectedCategory": "Notification",
+    "expectedPriority": "P3"
+  },
+  {
+    "title": "Too many notification emails",
+    "description": "I receive repeated notifications for the same ticket and want to reduce them.",
+    "expectedCategory": "Notification",
+    "expectedPriority": "P4"
+  },
+  {
+    "title": "Critical alerts are delayed",
+    "description": "Important system alerts are arriving several hours late and our team may miss incidents.",
+    "expectedCategory": "Notification",
+    "expectedPriority": "P2"
+  },
+  {
+    "title": "Notification service completely down",
+    "description": "No users are receiving critical system notifications because the notification service has stopped.",
+    "expectedCategory": "Notification",
+    "expectedPriority": "P1"
+  }
+]

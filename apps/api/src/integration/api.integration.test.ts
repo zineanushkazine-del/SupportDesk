@@ -74,6 +74,8 @@ const assertTestDatabaseIsIsolated = (): string => {
 const registerCustomer = async (): Promise<{
   id: string;
   token: string;
+  email: string;
+  password: string;
 }> => {
   const email = `integration-${randomUUID()}@example.test`;
   const password = "Integration-test-password-123!";
@@ -105,7 +107,12 @@ const registerCustomer = async (): Promise<{
     meta: null,
   });
 
-  return { id: userId, token: login.body.data.token as string };
+  return {
+    id: userId,
+    token: login.body.data.token as string,
+    email,
+    password,
+  };
 };
 
 const registerAdmin = async (): Promise<{
@@ -374,6 +381,13 @@ describe("SupportDesk API integration", () => {
           name: "Integration Support Agent",
           role: "agent",
         },
+        customer: {
+          id: customer.id,
+          name: "Integration Customer",
+          email: expect.stringContaining("@example.test"),
+          role: "customer",
+        },
+        tags: [],
       },
       error: null,
       meta: null,
@@ -403,6 +417,12 @@ describe("SupportDesk API integration", () => {
       where: { id: agent.id },
       data: { role: "agent" },
     });
+    const agentLogin = await request(app)
+      .post("/auth/login")
+      .send({ email: agent.email, password: agent.password });
+    expect(agentLogin.status).toBe(200);
+    expect(agentLogin.body.data.user.role).toBe("agent");
+    const agentToken = agentLogin.body.data.token as string;
 
     const ticket = await request(app)
       .post("/tickets")
@@ -438,9 +458,37 @@ describe("SupportDesk API integration", () => {
       assigneeId: agent.id,
     });
 
+    const assignedTickets = await request(app)
+      .get(`/tickets?assigneeId=${encodeURIComponent(agent.id)}`)
+      .set("Authorization", `Bearer ${agentToken}`);
+    expect(assignedTickets.status).toBe(200);
+    expect(assignedTickets.body.data.map((item: { id: string }) => item.id)).toContain(
+      ticket.body.data.id
+    );
+
+    const agentUpdate = await request(app)
+      .patch(`/tickets/${ticket.body.data.id}`)
+      .set("Authorization", `Bearer ${agentToken}`)
+      .send({ status: "resolved", priority: "P4" });
+    expect(agentUpdate.status).toBe(200);
+    expect(agentUpdate.body.data).toMatchObject({
+      status: "resolved",
+      priority: "P4",
+    });
+
+    const agentComment = await request(app)
+      .post(`/tickets/${ticket.body.data.id}/comments`)
+      .set("Authorization", `Bearer ${agentToken}`)
+      .send({ content: "Agent integration reply." });
+    expect(agentComment.status).toBe(201);
+    expect(agentComment.body.data).toMatchObject({
+      content: "Agent integration reply.",
+      authorId: agent.id,
+    });
+
     const agentAssignment = await request(app)
       .patch(`/tickets/${ticket.body.data.id}`)
-      .set("Authorization", `Bearer ${agent.token}`)
+      .set("Authorization", `Bearer ${agentToken}`)
       .send({ assigneeId: null });
     expect(agentAssignment.status).toBe(403);
 

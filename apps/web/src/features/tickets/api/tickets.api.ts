@@ -1,4 +1,4 @@
-import { apiRequest } from "../../../lib/api-client";
+import { apiRequest, apiStreamRequest } from "../../../lib/api-client";
 
 export type TicketStatus =
   | "open"
@@ -33,8 +33,22 @@ export interface TicketAssignee {
   role: "customer" | "agent" | "admin";
 }
 
+export interface TicketCustomer {
+  id: string;
+  name: string;
+  email: string;
+  role: "customer" | "agent" | "admin";
+}
+
+export interface TicketTag {
+  id: string;
+  name: string;
+}
+
 export interface TicketDetails extends Ticket {
   assignee: TicketAssignee | null;
+  customer: TicketCustomer;
+  tags: TicketTag[];
 }
 
 export interface TicketCommentAuthor {
@@ -54,19 +68,14 @@ export interface TicketComment {
 }
 
 export interface TicketListItem extends Ticket {
-  customer: {
-    id: string;
-    name: string;
-    email: string;
-    role: "customer" | "agent" | "admin";
-  };
+  customer: TicketCustomer;
   assignee: {
     id: string;
     name: string;
     email: string;
     role: "customer" | "agent" | "admin";
   } | null;
-  tags: { id: string; name: string }[];
+  tags: TicketTag[];
 }
 
 interface ApiResponse<T> {
@@ -95,6 +104,14 @@ export interface CreateTicketInput {
   title: string;
   description: string;
   priority: TicketPriority;
+  category?: string;
+}
+
+export interface TicketCategorizationSuggestion {
+  category: string | null;
+  categoryOptions: string[];
+  priority: TicketPriority;
+  rationale: string;
 }
 
 export interface TicketUpdateInput {
@@ -176,6 +193,117 @@ export async function addTicketComment(
   return response.data;
 }
 
+export async function streamSuggestedReply(
+  ticketId: string,
+  onText: (text: string) => void,
+  signal: AbortSignal
+): Promise<void> {
+  const response = await apiStreamRequest(
+    `/tickets/${encodeURIComponent(ticketId)}/ai/suggest-reply`,
+    { method: "POST", signal }
+  );
+  const reader = response.body?.getReader();
+
+  if (!reader) {
+    throw new Error("The reply service returned an empty stream.");
+  }
+
+  const decoder = new TextDecoder();
+  let buffer = "";
+  let eventName = "message";
+  let dataLines: string[] = [];
+  let completed = false;
+
+  const dispatchEvent = () => {
+    if (dataLines.length === 0) {
+      eventName = "message";
+      return;
+    }
+
+    let payload: { text?: unknown; message?: unknown };
+    try {
+      payload = JSON.parse(dataLines.join("\n")) as {
+        text?: unknown;
+        message?: unknown;
+      };
+    } catch {
+      throw new Error("The reply service returned invalid event data.");
+    }
+
+    if (eventName === "delta") {
+      if (typeof payload.text !== "string") {
+        throw new Error("The reply service returned an invalid text update.");
+      }
+      onText(payload.text);
+    } else if (eventName === "complete") {
+      completed = true;
+    } else if (eventName === "error") {
+      throw new Error(
+        typeof payload.message === "string"
+          ? payload.message
+          : "Unable to generate a reply draft right now."
+      );
+    }
+
+    eventName = "message";
+    dataLines = [];
+  };
+
+  try {
+    while (true) {
+      const { value, done } = await reader.read();
+      buffer += decoder.decode(value, { stream: !done });
+
+      let newlineIndex = buffer.indexOf("\n");
+      while (newlineIndex >= 0) {
+        const line = buffer.slice(0, newlineIndex).replace(/\r$/, "");
+        buffer = buffer.slice(newlineIndex + 1);
+
+        if (line === "") {
+          dispatchEvent();
+        } else if (!line.startsWith(":")) {
+          const separatorIndex = line.indexOf(":");
+          const field =
+            separatorIndex < 0 ? line : line.slice(0, separatorIndex);
+          let fieldValue =
+            separatorIndex < 0 ? "" : line.slice(separatorIndex + 1);
+          if (fieldValue.startsWith(" ")) {
+            fieldValue = fieldValue.slice(1);
+          }
+
+          if (field === "event") {
+            eventName = fieldValue;
+          } else if (field === "data") {
+            dataLines.push(fieldValue);
+          }
+        }
+
+        newlineIndex = buffer.indexOf("\n");
+      }
+
+      if (done) {
+        break;
+      }
+    }
+
+    if (buffer.length > 0) {
+      const line = buffer.replace(/\r$/, "");
+      if (line.startsWith("data:")) {
+        dataLines.push(line.slice(5).replace(/^ /, ""));
+      } else if (line.startsWith("event:")) {
+        eventName = line.slice(6).replace(/^ /, "");
+      }
+    }
+    dispatchEvent();
+
+    if (!completed) {
+      throw new Error("Reply generation was interrupted. Please try again.");
+    }
+  } finally {
+    reader.releaseLock();
+  }
+}
+
 export async function updateTicket(
   id: string,
   updates: TicketUpdateInput
@@ -195,6 +323,20 @@ export async function createTicket(
   input: CreateTicketInput
 ): Promise<Ticket> {
   const response = await apiRequest<ApiResponse<Ticket>>("/tickets", {
+    method: "POST",
+    body: JSON.stringify(input),
+  });
+
+  return response.data;
+}
+
+export async function suggestTicketCategoryAndPriority(input: {
+  title: string;
+  description: string;
+}): Promise<TicketCategorizationSuggestion> {
+  const response = await apiRequest<
+    ApiResponse<TicketCategorizationSuggestion>
+  >("/tickets/ai/categorize-priority", {
     method: "POST",
     body: JSON.stringify(input),
   });

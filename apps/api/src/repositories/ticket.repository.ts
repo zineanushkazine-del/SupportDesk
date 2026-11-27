@@ -74,6 +74,14 @@ export const getTicketById = (
       ...(role === "customer" ? { customerId: userId } : {}),
     },
     include: {
+      customer: {
+        select: {
+          id: true,
+          name: true,
+          email: true,
+          role: true,
+        },
+      },
       assignee: {
         select: {
           id: true,
@@ -81,14 +89,24 @@ export const getTicketById = (
           role: true,
         },
       },
+      tags: true,
     },
   });
+};
+
+export const getTicketCategoryOptions = async () => {
+  const tags = await prisma.tag.findMany({
+    select: { name: true },
+    orderBy: { name: "asc" },
+  });
+  return tags.map((tag) => tag.name);
 };
 
 export const createTicket = async (data: {
   title: string;
   description: string;
   priority?: "P1" | "P2" | "P3" | "P4";
+  category?: string;
   customerId: string;
 }) => {
   return await prisma.ticket.create({
@@ -97,6 +115,9 @@ export const createTicket = async (data: {
       description: data.description,
       priority: data.priority,
       customerId: data.customerId,
+      ...(data.category
+        ? { tags: { connect: { name: data.category } } }
+        : {}),
     },
   });
 };

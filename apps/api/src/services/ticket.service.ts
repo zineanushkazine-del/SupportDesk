@@ -4,12 +4,20 @@ import {
   createTicket,
   updateTicket,
   patchTicket,
+  getTicketCategoryOptions,
 } from "../repositories/ticket.repository";
 import { findUserById } from "../repositories/auth.repository";
 import { TicketQuery } from "./ticket-query.validation";
 import { TicketPatchInput } from "./ticket-update.validation";
 
 type UserRole = "customer" | "agent" | "admin";
+
+export class TicketCategoryUnavailableError extends Error {
+  constructor() {
+    super("Ticket category is not available");
+    this.name = "TicketCategoryUnavailableError";
+  }
+}
 
 export const fetchAllTickets = async (
   userId: string,
@@ -32,9 +40,17 @@ export const addTicket = async (
     title: string;
     description: string;
     priority?: "P1" | "P2" | "P3" | "P4";
+    category?: string;
   },
   customerId: string
 ) => {
+  if (
+    data.category !== undefined &&
+    !(await getTicketCategoryOptions()).includes(data.category)
+  ) {
+    throw new TicketCategoryUnavailableError();
+  }
+
   return await createTicket({
     ...data,
     customerId,

@@ -5,6 +5,10 @@ import {
   type AdminUser,
   type AdminUserRole,
 } from "../api/admin.api";
+import Button from "../../../components/ui/Button";
+import Field from "../../../components/ui/Field";
+import Pagination from "../../../components/ui/Pagination";
+import StatusMessage from "../../../components/ui/StatusMessage";
 import "./AdminUsersPage.css";
 
 interface AdminUsersPageProps {
@@ -139,14 +143,23 @@ export default function AdminUsersPage({
       </header>
 
       <form className="admin-user-filters" onSubmit={handleSearch}>
-        <input
+        <Field
+          id="admin-user-search"
+          label="Search users"
+          labelHidden
+          variant="filter"
+          as="input"
           type="search"
           value={searchDraft}
           onChange={(event) => setSearchDraft(event.target.value)}
           placeholder="Search name or email..."
-          aria-label="Search users"
         />
-        <select
+        <Field
+          id="admin-user-role-filter"
+          label="Filter by role"
+          labelHidden
+          as="select"
+          variant="filter"
           value={role ?? ""}
           onChange={(event) => {
             setRole((event.target.value || undefined) as
@@ -154,7 +167,6 @@ export default function AdminUsersPage({
               | undefined);
             setPage(1);
           }}
-          aria-label="Filter by role"
         >
           <option value="">All roles</option>
           {roles.map((userRole) => (
@@ -162,34 +174,39 @@ export default function AdminUsersPage({
               {userRole}
             </option>
           ))}
-        </select>
-        <button type="submit">Search</button>
+        </Field>
+        <Button type="submit" variant="primary" size="sm">Search</Button>
       </form>
 
       {saveError && (
-        <p className="admin-user-error" role="alert">
+        <StatusMessage variant="error" as="p" className="admin-user-error">
           {saveError}
-        </p>
+        </StatusMessage>
       )}
       {saveMessage && (
-        <p className="admin-user-success" role="status">
+        <StatusMessage variant="success" as="p" className="admin-user-success">
           {saveMessage}
-        </p>
+        </StatusMessage>
       )}
 
       {loading ? (
-        <p className="admin-user-message" role="status">
+        <StatusMessage variant="loading" as="p" className="admin-user-message">
           Loading users...
-        </p>
+        </StatusMessage>
       ) : error ? (
-        <div className="admin-user-message admin-user-error" role="alert">
+        <StatusMessage
+          variant="error"
+          className="admin-user-message admin-user-error"
+        >
           <span>{error}</span>
-          <button type="button" onClick={() => setRevision((value) => value + 1)}>
+          <Button type="button" variant="ghost" size="sm" onClick={() => setRevision((value) => value + 1)}>
             Try again
-          </button>
-        </div>
+          </Button>
+        </StatusMessage>
       ) : users.length === 0 ? (
-        <div className="admin-user-message">No users match these filters.</div>
+        <StatusMessage variant="empty" className="admin-user-message">
+          No users match these filters.
+        </StatusMessage>
       ) : (
         <div className="admin-user-list">
           {users.map((user) => {
@@ -209,44 +226,48 @@ export default function AdminUsersPage({
                 </div>
 
                 <div className="admin-user-edit">
-                  <label>
-                    Name
-                    <input
-                      type="text"
-                      value={draft.name}
-                      maxLength={100}
-                      onChange={(event) =>
-                        updateDraft(user, { name: event.target.value })
-                      }
-                      aria-label={`Name for ${user.email}`}
-                    />
-                  </label>
-                  <label>
-                    Role
-                    <select
-                      value={draft.role}
-                      onChange={(event) =>
-                        updateDraft(user, {
-                          role: event.target.value as AdminUserRole,
-                        })
-                      }
-                      aria-label={`Role for ${user.email}`}
-                    >
-                      {roles.map((userRole) => (
-                        <option value={userRole} key={userRole}>
-                          {userRole}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
-                  <button
+                  <Field
+                    id={`admin-user-name-${user.id}`}
+                    label={`Name for ${user.email}`}
+                    as="input"
+                    variant="default"
+                    type="text"
+                    value={draft.name}
+                    maxLength={100}
+                    onChange={(event) =>
+                      updateDraft(user, { name: event.target.value })
+                    }
+                  />
+                  <Field
+                    id={`admin-user-role-${user.id}`}
+                    label={`Role for ${user.email}`}
+                    as="select"
+                    variant="default"
+                    value={draft.role}
+                    onChange={(event) =>
+                      updateDraft(user, {
+                        role: event.target.value as AdminUserRole,
+                      })
+                    }
+                  >
+                    {roles.map((userRole) => (
+                      <option value={userRole} key={userRole}>
+                        {userRole}
+                      </option>
+                    ))}
+                  </Field>
+                  <Button
                     type="button"
+                    variant="primary"
+                    size="sm"
                     className="admin-user-save"
                     onClick={() => void saveUser(user)}
-                    disabled={savingUserId === user.id || !draft.name.trim()}
+                    loading={savingUserId === user.id}
+                    loadingLabel="Saving..."
+                    disabled={!draft.name.trim()}
                   >
-                    {savingUserId === user.id ? "Saving..." : "Save"}
-                  </button>
+                    Save
+                  </Button>
                 </div>
               </article>
             );
@@ -255,25 +276,18 @@ export default function AdminUsersPage({
       )}
 
       {!loading && !error && users.length > 0 && (
-        <nav className="admin-user-pagination" aria-label="User pages">
-          <button
-            type="button"
-            disabled={page <= 1}
-            onClick={() => setPage((current) => Math.max(1, current - 1))}
-          >
-            Previous
-          </button>
-          <span>
-            Page {page} of {totalPages}
-          </span>
-          <button
-            type="button"
-            disabled={page >= totalPages}
-            onClick={() => setPage((current) => current + 1)}
-          >
-            Next
-          </button>
-        </nav>
+        <Pagination
+          className="admin-user-pagination"
+          ariaLabel="User pages"
+          currentPage={page}
+          totalPages={totalPages}
+          disabled={loading}
+          onPageChange={(nextPage) =>
+            setPage((current) =>
+              Math.max(1, current + (nextPage < page ? -1 : 1))
+            )
+          }
+        />
       )}
     </section>
   );

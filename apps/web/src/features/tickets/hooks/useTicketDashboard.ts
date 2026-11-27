@@ -6,6 +6,7 @@ import {
   type Ticket,
   type TicketListOptions,
   type TicketListResult,
+  type TicketPriority,
 } from "../api/tickets.api";
 
 export interface TicketDashboardData {
@@ -14,8 +15,12 @@ export interface TicketDashboardData {
     open: number;
     inProgress: number;
     resolved: number;
+    waiting: number;
+    closed: number;
   };
+  priorityTotals?: Record<TicketPriority, number>;
   recentTickets: TicketListResult["tickets"];
+  analyticsTickets: TicketListResult["tickets"];
   filteredTotal: number;
 }
 
@@ -27,20 +32,40 @@ const initialFilters: TicketListOptions = {
 };
 
 async function fetchDashboardData(
-  filters: TicketListOptions
+  filters: TicketListOptions,
+  assigneeId?: string
 ): Promise<TicketDashboardData> {
+  const scope = assigneeId ? { assigneeId } : {};
+  const listScopedTickets = (options: TicketListOptions) =>
+    listTickets({ ...options, ...scope });
+
   const [
     allTickets,
     openTickets,
     inProgressTickets,
     resolvedTickets,
+    waitingTickets,
+    closedTickets,
     filteredTickets,
+    analyticsTickets,
+    priorityResults,
   ] = await Promise.all([
-    listTickets({ limit: 1 }),
-    listTickets({ status: "open", limit: 1 }),
-    listTickets({ status: "in_progress", limit: 1 }),
-    listTickets({ status: "resolved", limit: 1 }),
-    listTickets(filters),
+    listScopedTickets({ limit: 1 }),
+    listScopedTickets({ status: "open", limit: 1 }),
+    listScopedTickets({ status: "in_progress", limit: 1 }),
+    listScopedTickets({ status: "resolved", limit: 1 }),
+    listScopedTickets({ status: "waiting_on_customer", limit: 1 }),
+    listScopedTickets({ status: "closed", limit: 1 }),
+    listScopedTickets(filters),
+    listScopedTickets({ page: 1, limit: 100, sortBy: "createdAt", sortOrder: "desc" }),
+    assigneeId
+      ? Promise.all([
+          listScopedTickets({ priority: "P1", limit: 1 }),
+          listScopedTickets({ priority: "P2", limit: 1 }),
+          listScopedTickets({ priority: "P3", limit: 1 }),
+          listScopedTickets({ priority: "P4", limit: 1 }),
+        ])
+      : Promise.resolve(null),
   ]);
 
   return {
@@ -49,40 +74,68 @@ async function fetchDashboardData(
       open: openTickets.total,
       inProgress: inProgressTickets.total,
       resolved: resolvedTickets.total,
+      waiting: waitingTickets.total,
+      closed: closedTickets.total,
     },
+    ...(priorityResults && {
+      priorityTotals: {
+        P1: priorityResults[0].total,
+        P2: priorityResults[1].total,
+        P3: priorityResults[2].total,
+        P4: priorityResults[3].total,
+      },
+    }),
     recentTickets: filteredTickets.tickets,
+    analyticsTickets: analyticsTickets.tickets,
     filteredTotal: filteredTickets.total,
   };
 }
 
-export function useTicketDashboard() {
-  const [data, setData] = useState<TicketDashboardData | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+export function useTicketDashboard(assigneeId?: string) {
+  const [response, setResponse] = useState<{
+    key: string;
+    data?: TicketDashboardData;
+    error?: string;
+  } | null>(null);
   const [filters, setFilters] =
     useState<TicketListOptions>(initialFilters);
+  const [revision, setRevision] = useState(0);
 
-  const refresh = useCallback(async () => {
-    setLoading(true);
-    setError(null);
-
-    try {
-      const dashboardData = await fetchDashboardData(filters);
-      setData(dashboardData);
-    } catch (requestError) {
-      setError(
-        requestError instanceof Error
-          ? requestError.message
-          : "Unable to load ticket information."
-      );
-    } finally {
-      setLoading(false);
-    }
-  }, [filters]);
+  const requestKey = JSON.stringify({ assigneeId, filters, revision });
+  const currentResponse = response?.key === requestKey ? response : null;
+  const data = currentResponse?.data ?? null;
+  const loading = currentResponse === null;
+  const error = currentResponse?.error ?? null;
 
   useEffect(() => {
-    void refresh();
-  }, [refresh]);
+    let active = true;
+
+    void fetchDashboardData(filters, assigneeId)
+      .then((dashboardData) => {
+        if (active) {
+          setResponse({ key: requestKey, data: dashboardData });
+        }
+      })
+      .catch((requestError: unknown) => {
+        if (active) {
+          setResponse({
+            key: requestKey,
+            error:
+              requestError instanceof Error
+                ? requestError.message
+                : "Unable to load ticket information.",
+          });
+        }
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [assigneeId, filters, requestKey]);
+
+  const refresh = useCallback(async () => {
+    setRevision((current) => current + 1);
+  }, []);
 
   const updateFilters = useCallback(
     (updates: Partial<TicketListOptions>) => {
@@ -98,10 +151,10 @@ export function useTicketDashboard() {
   const submitTicket = useCallback(
     async (input: CreateTicketInput): Promise<Ticket> => {
       const ticket = await postTicket(input);
-      await refresh();
+      setRevision((current) => current + 1);
       return ticket;
     },
-    [refresh]
+    []
   );
 
   return {

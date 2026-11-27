@@ -8,8 +8,9 @@
     "start": "npm run build && node dist/cli.js",
     "test": "jest --runInBand",
     "test:integration": "jest --config apps/api/jest.integration.config.js --runInBand",
-    "api:build": "tsc -p apps/api/tsconfig.json",
+    "api:build": "tsc -p apps/api/tsconfig.json && node apps/api/scripts/copy-ai-prompts.js",
     "admin:create": "ts-node --project apps/api/tsconfig.json apps/api/src/scripts/create-admin.ts",
+    "agent:create-test": "ts-node --project apps/api/tsconfig.json apps/api/src/scripts/create-agent-test-user.ts",
     "api:start": "npm run api:build && node apps/api/dist/server.js"
   },
   "devDependencies": {
@@ -26,9 +27,11 @@
     "supertest": "^7.3.2",
     "ts-jest": "^29.4.15",
     "ts-node": "^10.9.2",
+    "tsx": "^4.23.15",
     "typescript": "^5.9.3"
   },
   "dependencies": {
+    "@google/genai": "^3.6.1",
     "@prisma/client": "^6.19.3",
     "bcrypt": "^6.0.0",
     "cors": "^2.8.6",
@@ -38,6 +41,7 @@
     "helmet": "^8.3.0",
     "jsonwebtoken": "^9.0.3",
     "swagger-ui-express": "^5.0.1",
+    "undici": "^8.13.1",
     "zod": "^4.6.7"
   },
   "allowScripts": {
