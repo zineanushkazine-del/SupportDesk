@@ -78,3 +78,23 @@ Outcomes
 Key Learning
 
 Learned API testing, documentation, query validation, pagination and integration testing.
+Create a TypeScript CLI application that reads
+ticket data from a CSV file and converts it
+into JSON. Use modular functions and proper
+TypeScript types.
+Analyze this TypeScript error. Explain the
+root cause, identify the affected code, and
+provide the smallest safe fix without changing
+unrelated functionality.
+Generate Jest unit tests for this function.
+Include valid input, invalid input, empty
+input, and boundary cases. Ensure the tests
+are independent and easy to understand.
+Review this TypeScript code for bugs,
+readability, type safety, and edge cases.
+Suggest improvements without unnecessarily
+rewriting the existing implementation.
+Analyze the failing Jest test and its error
+message. Explain why the test fails and
+suggest a fix that preserves the expected
+application behavior.
