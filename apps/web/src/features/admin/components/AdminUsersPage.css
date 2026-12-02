@@ -1,0 +1,166 @@
+.admin-users-page {
+  display: grid;
+  gap: 18px;
+}
+
+.admin-user-count {
+  flex: 0 0 auto;
+  padding: 8px 13px;
+  border-radius: 20px;
+  color: #5425a8;
+  background: #f2ecfc;
+  font-size: 13px;
+  font-weight: 650;
+}
+
+.admin-user-filters {
+  display: grid;
+  grid-template-columns: minmax(200px, 1fr) minmax(150px, 220px) auto;
+  gap: 9px;
+}
+
+.admin-user-filters .ui-field__control,
+.admin-user-edit .ui-field__control {
+  min-height: 37px;
+  padding: 10px 12px;
+  font-size: 12px;
+}
+
+.admin-user-edit .ui-field__label {
+  font-size: 10px;
+}
+
+
+
+.admin-user-error,
+.admin-user-success,
+.admin-user-message {
+  margin: 0;
+  padding: 13px 15px;
+  border: 1px solid #e8e1f1;
+  border-radius: 12px;
+  color: #716b80;
+  background: #fff;
+  font-size: 13px;
+}
+
+.admin-user-error {
+  border-color: #efcfcd;
+  color: #a03e3b;
+  background: #fffafa;
+}
+
+.admin-user-error button {
+  margin-left: 12px;
+  border: 0;
+  color: #5425a8;
+  background: transparent;
+  font: inherit;
+  font-weight: 650;
+  cursor: pointer;
+}
+
+.admin-user-success {
+  border-color: #c9eadb;
+  color: #137b50;
+  background: #f0faf5;
+}
+
+.admin-user-list {
+  display: grid;
+  gap: 12px;
+}
+
+.admin-user-card {
+  display: grid;
+  grid-template-columns: minmax(200px, 0.9fr) minmax(320px, 1.1fr);
+  align-items: center;
+  gap: 18px;
+  padding: 17px;
+  border: 1px solid #e8e1f1;
+  border-radius: 14px;
+  background: #fff;
+  box-shadow: 0 5px 18px rgb(51 24 99 / 5%);
+}
+
+.admin-user-account {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+.admin-user-avatar {
+  display: grid;
+  width: 40px;
+  height: 40px;
+  flex: 0 0 auto;
+  place-items: center;
+  border-radius: 13px;
+  color: #5425a8;
+  background: #f2ecfc;
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.admin-user-account > div {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+
+.admin-user-account strong {
+  color: #352b48;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+
+.admin-user-account span:not(.admin-user-avatar) {
+  color: #716b80;
+  font-size: 11px;
+  overflow-wrap: anywhere;
+}
+
+.admin-user-account small {
+  color: var(--color-text-secondary);
+  font-size: 10px;
+}
+
+.admin-user-edit {
+  display: grid;
+  grid-template-columns: minmax(110px, 1fr) minmax(120px, 160px) auto;
+  align-items: end;
+  gap: 9px;
+}
+
+.admin-user-edit label {
+  display: grid;
+  gap: 6px;
+  color: #716b80;
+  font-size: 10px;
+  font-weight: 600;
+}
+
+
+.admin-user-pagination {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  color: #716b80;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+@media (max-width: 800px) {
+  .admin-user-card {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 560px) {
+  .admin-user-filters,
+  .admin-user-edit {
+    grid-template-columns: 1fr;
+  }
+}

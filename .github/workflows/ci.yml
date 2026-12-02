@@ -1,0 +1,55 @@
+name: SupportDesk CI
+
+on:
+  push:
+    branches:
+      - main
+      - week1-revision-practical
+  pull_request:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Install and Build
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js 24
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            apps/web/package-lock.json
+
+      - name: Install backend dependencies
+        run: npm ci
+
+      - name: Install frontend dependencies
+        run: npm ci
+        working-directory: apps/web
+
+      - name: Build TypeScript project
+        run: npm run build
+
+      - name: Generate Prisma client
+        run: npx prisma generate --schema apps/api/prisma/schema.prisma
+
+      - name: Build API
+        run: npm run api:build
+
+      - name: Lint frontend
+        run: npm run lint
+        working-directory: apps/web
+
+      - name: Build frontend
+        run: npm run build
+        working-directory: apps/web

@@ -1,0 +1,111 @@
+@import "tailwindcss";
+
+:root {
+  font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  color: var(--color-text-primary);
+  background: var(--color-workspace);
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+
+  font-optical-sizing: auto;
+  font-weight: 400;
+
+  --color-sidebar: #20394d;
+  --color-workspace: #f3f6f9;
+  --color-primary: #477d9f;
+  --color-teal: #68b7b3;
+  --color-border: #dce4ea;
+
+  --color-purple-deep: #355f7a;
+  --color-purple-primary: var(--color-primary);
+  --color-purple-hover: #386985;
+  --color-purple-vivid: var(--color-teal);
+  --color-purple-soft: var(--color-primary);
+  --color-purple-brand-start: var(--color-primary);
+  --color-purple-brand-end: #355f7a;
+  --color-purple-lavender: #e7f0f5;
+  --color-purple-lavender-strong: #d7e6ee;
+
+  --color-text-primary: #172b3d;
+  --color-text-heading: #172b3d;
+  --color-text-secondary: #66798a;
+  --color-text-muted: #66798a;
+  --color-surface: #fff;
+  --color-surface-page: var(--color-workspace);
+  --color-surface-subtle: #f8fafc;
+
+  --border-purple-page: var(--color-border);
+  --border-purple-divider: #e8edf1;
+  --border-control: #c8d3dc;
+  --border-purple-focus: var(--color-primary);
+  --border-purple-hover: #c7d9e3;
+  --border-error: #efcfcd;
+  --border-success: #c9eadb;
+
+  --status-open-text: #b9554b;
+  --status-open-bg: #fcebea;
+  --status-progress-text: #3c7498;
+  --status-progress-bg: #e5f0f6;
+  --status-waiting-text: #a66c2d;
+  --status-waiting-bg: #fbf1e4;
+  --status-resolved-text: #34815f;
+  --status-resolved-bg: #e6f4ec;
+  --status-closed-text: #66798a;
+  --status-closed-bg: #edf1f4;
+  --status-error-text: #a03e3b;
+  --status-error-bg: #fffafa;
+  --status-error-border: #efcfcd;
+  --status-success-text: #137b50;
+  --status-success-bg: #f0faf5;
+  --status-success-border: #c9eadb;
+  --priority-p1-text: #b9554b;
+  --priority-p1-bg: #fcebea;
+  --priority-p2-text: #a66c2d;
+  --priority-p2-bg: #fbf1e4;
+
+  --shadow-card-sm: 0 2px 6px rgb(32 57 77 / 6%);
+  --shadow-card-md: 0 8px 22px rgb(32 57 77 / 8%);
+  --shadow-card-lg: 0 14px 36px rgb(32 57 77 / 10%);
+  --shadow-card-hover: 0 5px 14px rgb(32 57 77 / 10%);
+  --shadow-focus-purple: 0 0 0 4px rgb(71 125 159 / 14%);
+
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-7: 30px;
+  --space-8: 32px;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  min-width: 320px;
+  min-height: 100vh;
+  margin: 0;
+}
+
+button,
+input {
+  font: inherit;
+}
+
+button,
+a {
+  -webkit-tap-highlight-color: transparent;
+}
+
+button:focus-visible,
+a:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible {
+  outline: 3px solid var(--color-purple-soft);
+  outline-offset: 3px;
+}

@@ -1,0 +1,51 @@
+title,description,priority
+Cannot sign in,Password reset link expires before use,high
+Billing discrepancy,"Invoice total differs from the quoted plan, including tax",medium
+Page loads slowly,Dashboard takes over 20 seconds to load on weekday mornings,medium
+Email notifications missing,New ticket assignment emails are not arriving,high
+Mobile app crashes,App closes when attaching a photo on an Android phone,high
+Update contact details,Need to change the billing contact email address,low
+Search returns no results,Searching for existing ticket IDs shows an empty page,medium
+Duplicate invoice received,Received two invoice emails for the same monthly charge,low
+Login page not loading,Login page displays a blank screen,high
+Unable to reset password,Password reset email is not received,medium
+Payment failed,Payment fails despite sufficient balance,high
+Profile image upload issue,Profile image is not uploading,low
+Account locked,Unable to access account after multiple attempts,high
+Slow dashboard,Dashboard takes too long to load,medium
+Incorrect user details,User profile displays incorrect information,low
+Application crashes,Application closes unexpectedly during login,high
+Notification delay,Ticket notifications arrive late,medium
+Search filter issue,Search filters do not return correct results,low
+Unable to download report,Report download fails with an error,medium
+Email verification issue,Verification link is not working,high
+Page not responding,Settings page becomes unresponsive,medium
+Duplicate ticket created,Submitting once creates duplicate tickets,low
+Billing amount incorrect,Displayed bill amount is incorrect,high
+Attachment upload failed,PDF attachment upload fails,medium
+Session expires quickly,User session ends unexpectedly,low
+Access denied,Agent cannot access assigned ticket,high
+Ticket status not updating,Updated ticket status is not saved,medium
+Comment submission failed,User cannot submit a ticket comment,medium
+Missing ticket history,Previous ticket activity is not visible,low
+Invalid login message,Valid credentials show an error,high
+Mobile layout issue,Buttons overlap on smaller screens,low
+Password change failed,New password is not saved,medium
+Account registration issue,New users cannot complete registration,high
+Broken navigation link,Help page link opens an error page,low
+Data synchronization issue,Ticket details are not syncing,high
+Duplicate notifications,User receives the same alert repeatedly,low
+Agent assignment issue,Ticket cannot be assigned to an agent,medium
+Priority update failed,Ticket priority does not change,medium
+Attachment preview issue,Uploaded image preview is blank,low
+Logout issue,Logout button does not end the session,high
+API request timeout,Ticket API request takes too long,high
+Incorrect search results,Search displays unrelated tickets,medium
+Dashboard count mismatch,Dashboard ticket count is incorrect,low
+Comment visibility issue,New comments are not visible,medium
+Database connection error,Application cannot connect to database,high
+Ticket deletion issue,Deleted ticket remains visible,medium
+User role issue,Customer can see an agent-only option,high
+Report generation failed,Monthly report cannot be generated,medium
+Date format issue,Ticket creation date displays incorrectly,low
+System maintenance message,Maintenance notice appears unexpectedly,low
