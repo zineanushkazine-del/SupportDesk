@@ -1,11 +1,11 @@
 :root {
-  --ink: #17243b;
-  --muted: #78859a;
-  --line: #e8ecf3;
-  --blue: #526cf5;
-  --blue-deep: #4058df;
-  --surface: #fff;
-  --shadow-card: 0 18px 60px rgb(34 51 84 / 9%);
+  --ink: var(--color-text-primary);
+  --muted: var(--color-text-secondary);
+  --line: var(--color-border);
+  --blue: var(--color-primary);
+  --blue-deep: var(--color-primary-hover);
+  --surface: var(--color-surface);
+  --shadow-card: var(--shadow-card-lg);
 }
 
 #root {
@@ -2414,16 +2414,6 @@ a {
   }
 }
 
-:root {
-  --ink: #211a35;
-  --muted: #716b80;
-  --line: #e9e3f2;
-  --blue: #6d3ccb;
-  --blue-deep: #5425a8;
-  --surface: #fff;
-  --shadow-card: 0 18px 60px rgb(46 29 82 / 9%);
-}
-
 .brand-mark {
   background: linear-gradient(145deg, #8055d6, #5425a8);
   box-shadow: 0 8px 18px rgb(65 35 126 / 30%);
@@ -3929,6 +3919,13 @@ a {
 
 .auth-showcase .brand-lockup:focus-visible,
 .dashboard-sidebar a:focus-visible,
-.dashboard-sidebar button:focus-visible {
-  outline-color: #fff;
+.dashboard-sidebar button:focus-visible,
+.admin-sidebar a:focus-visible,
+.admin-sidebar button:focus-visible {
+  outline-color: var(--color-focus-on-dark);
+}
+
+.dashboard-sidebar .side-nav-link.active:focus-visible,
+.admin-sidebar a[aria-current="page"]:focus-visible {
+  outline-color: var(--color-focus-ring);
 }

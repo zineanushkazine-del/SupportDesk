@@ -1,4 +1,6 @@
 .ui-status-message {
   box-sizing: border-box;
   max-width: 100%;
+  line-height: var(--line-height-normal);
+  overflow-wrap: anywhere;
 }

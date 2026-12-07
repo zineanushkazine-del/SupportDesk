@@ -54,8 +54,18 @@ export default function TicketList({
     },
     {
       key: "status",
-      header: "Status",
-      render: (ticket) => <Badge kind="status" status={ticket.status} size="sm" />,
+      header: "Status & priority",
+      render: (ticket) => (
+        <div className="ticket-status-priority">
+          <Badge kind="status" status={ticket.status} size="sm" />
+          <Badge
+            kind="priority"
+            priority={ticket.priority}
+            display="full"
+            size="md"
+          />
+        </div>
+      ),
     },
     {
       key: "updated",
@@ -94,7 +104,12 @@ export default function TicketList({
         </div>
       )}
 
-      <form className="ticket-filters" onSubmit={handleSearch}>
+      <form
+        className="ticket-filters"
+        role="search"
+        aria-label="Search and filter tickets"
+        onSubmit={handleSearch}
+      >
         <Field
           id="ticket-search"
           label="Search tickets"

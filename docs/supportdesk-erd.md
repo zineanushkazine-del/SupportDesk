@@ -8,7 +8,6 @@ erDiagram
         UserRole role
         DateTime createdAt
     }
-
     TICKET {
         String id PK
         String title

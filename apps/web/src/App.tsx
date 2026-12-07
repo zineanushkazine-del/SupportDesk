@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import {
   Routes,
   Route,
@@ -384,7 +384,9 @@ function Dashboard({ user, logout }: { user: DashboardUser; logout: () => void }
   const [ticketDialogOpen, setTicketDialogOpen] = useState(false);
   const [ticketCreated, setTicketCreated] = useState(false);
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [isMobileSidebar, setIsMobileSidebar] = useState(false);
   const [search, setSearch] = useState("");
+  const wasMobileSidebarOpen = useRef(false);
   const {
     data,
     loading,
@@ -399,11 +401,42 @@ function Dashboard({ user, logout }: { user: DashboardUser; logout: () => void }
     .map((ticket) => ({
       ticket,
       action: ticket.createdAt === ticket.updatedAt ? "Ticket created" : "Ticket updated",
+      status: ticket.status.replaceAll("_", " "),
       date: ticket.updatedAt,
     }))
     .slice(0, 5);
 
   const closeSidebar = () => setSidebarOpen(false);
+
+  useEffect(() => {
+    const mediaQuery = window.matchMedia("(max-width: 820px)");
+    const updateViewport = () => {
+      setIsMobileSidebar(mediaQuery.matches);
+      if (!mediaQuery.matches) {
+        setSidebarOpen(false);
+      }
+    };
+
+    updateViewport();
+    mediaQuery.addEventListener("change", updateViewport);
+    return () => mediaQuery.removeEventListener("change", updateViewport);
+  }, []);
+
+  useEffect(() => {
+    if (sidebarOpen && isMobileSidebar) {
+      wasMobileSidebarOpen.current = true;
+      document.getElementById("customer-navigation-close")?.focus();
+    } else if (wasMobileSidebarOpen.current) {
+      wasMobileSidebarOpen.current = false;
+      if (ticketDialogOpen) {
+        return;
+      }
+      const returnFocusTarget = isMobileSidebar
+        ? "customer-navigation-toggle"
+        : "customer-global-search";
+      document.getElementById(returnFocusTarget)?.focus({ preventScroll: true });
+    }
+  }, [isMobileSidebar, sidebarOpen, ticketDialogOpen]);
 
   useEffect(() => {
     if (!ticketCreated) {
@@ -427,8 +460,35 @@ function Dashboard({ user, logout }: { user: DashboardUser; logout: () => void }
           onClick={closeSidebar}
         />
       )}
-      <aside className={`dashboard-sidebar redesign-sidebar${sidebarOpen ? " is-open" : ""}`}>
-        <Link className="brand-lockup dashboard-brand" to="/dashboard">
+      <aside
+        id="customer-navigation"
+        className={`dashboard-sidebar redesign-sidebar${sidebarOpen ? " is-open" : ""}`}
+        aria-label="Customer navigation"
+        aria-hidden={isMobileSidebar && !sidebarOpen}
+        inert={isMobileSidebar && !sidebarOpen}
+        onKeyDown={(event) => {
+          if (event.key === "Escape") {
+            setSidebarOpen(false);
+            return;
+          }
+          if (event.key !== "Tab") {
+            return;
+          }
+          const focusableElements = event.currentTarget.querySelectorAll<HTMLElement>(
+            'a[href], button:not([disabled]), [tabindex]:not([tabindex="-1"])',
+          );
+          const firstElement = focusableElements.item(0);
+          const lastElement = focusableElements.item(focusableElements.length - 1);
+          if (event.shiftKey && document.activeElement === firstElement) {
+            event.preventDefault();
+            lastElement?.focus();
+          } else if (!event.shiftKey && document.activeElement === lastElement) {
+            event.preventDefault();
+            firstElement?.focus();
+          }
+        }}
+      >
+        <Link className="brand-lockup dashboard-brand" to="/dashboard" onClick={closeSidebar}>
           <BrandMark />
           <span><strong>SupportDesk</strong><small>Customer Panel</small></span>
         </Link>
@@ -437,6 +497,7 @@ function Dashboard({ user, logout }: { user: DashboardUser; logout: () => void }
           variant="ghost"
           size="sm"
           className="sidebar-close-button"
+          id="customer-navigation-close"
           aria-label="Close navigation"
           onClick={closeSidebar}
         >
@@ -444,7 +505,7 @@ function Dashboard({ user, logout }: { user: DashboardUser; logout: () => void }
         </Button>
         <p className="sidebar-label">MAIN MENU</p>
         <nav className="side-nav" aria-label="Dashboard navigation">
-          <a className="side-nav-link active" href="#overview" aria-current="page">
+          <a className="side-nav-link active" href="#overview" aria-current="page" onClick={closeSidebar}>
             <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="4" y="4" width="6.5" height="6.5" rx="1.5" stroke="currentColor" strokeWidth="1.7" /><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.5" stroke="currentColor" strokeWidth="1.7" /><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.5" stroke="currentColor" strokeWidth="1.7" /><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.5" stroke="currentColor" strokeWidth="1.7" /></svg>
             Dashboard
           </a>
@@ -472,22 +533,36 @@ function Dashboard({ user, logout }: { user: DashboardUser; logout: () => void }
         </div>
       </aside>
 
-      <div className="dashboard-main">
+      <div
+        className="dashboard-main"
+        aria-hidden={isMobileSidebar && sidebarOpen}
+        inert={isMobileSidebar && sidebarOpen}
+      >
         <header className="dashboard-header">
           <Button
             type="button"
             variant="ghost"
             size="sm"
             className="workspace-nav-toggle"
-            aria-label="Open navigation"
+            id="customer-navigation-toggle"
+            aria-label={sidebarOpen ? "Close navigation" : "Open navigation"}
+            aria-controls="customer-navigation"
             aria-expanded={sidebarOpen}
             onClick={() => setSidebarOpen((open) => !open)}
           >
-            <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" /></svg>
-            <span className="sr-only">Open navigation</span>
+            <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+              {sidebarOpen ? (
+                <path d="m6 6 12 12M18 6 6 18" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
+              ) : (
+                <path d="M4 6h16M4 12h16M4 18h16" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
+              )}
+            </svg>
+            <span className="sr-only">{sidebarOpen ? "Close navigation" : "Open navigation"}</span>
           </Button>
           <form
             className="workspace-search"
+            role="search"
+            aria-label="Search tickets"
             onSubmit={(event) => {
               event.preventDefault();
               updateFilters({ search: search.trim() || undefined, page: 1 });
@@ -590,7 +665,7 @@ function Dashboard({ user, logout }: { user: DashboardUser; logout: () => void }
                 <p className="activity-message">Loading recent activity...</p>
               ) : activities.length > 0 ? (
                 <ol className="activity-timeline">
-                  {activities.map(({ ticket, action, date }) => (
+                  {activities.map(({ ticket, action, status, date }) => (
                     <li className="activity-item" key={ticket.id}>
                       <span className={`activity-marker activity-${ticket.status}`} aria-hidden="true" />
                       <div className="activity-body">
@@ -603,7 +678,10 @@ function Dashboard({ user, logout }: { user: DashboardUser; logout: () => void }
                           </Link>
                           <time dateTime={date}>{formatActivityDate(date)}</time>
                         </div>
-                        <p>{action}</p>
+                        <p>
+                          <span>{action}</span>
+                          <span className="activity-status">Status: {status}</span>
+                        </p>
                       </div>
                     </li>
                   ))}
