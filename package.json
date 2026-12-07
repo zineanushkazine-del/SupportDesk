@@ -8,7 +8,7 @@
     "start": "npm run build && node dist/cli.js",
     "test": "jest --runInBand",
     "test:integration": "jest --config apps/api/jest.integration.config.js --runInBand",
-    "api:build": "tsc -p apps/api/tsconfig.json && node apps/api/scripts/copy-ai-prompts.js",
+    "api:build": "npx prisma generate --schema apps/api/prisma/schema.prisma && tsc -p apps/api/tsconfig.build.json && node apps/api/scripts/copy-ai-prompts.js",
     "admin:create": "ts-node --project apps/api/tsconfig.json apps/api/src/scripts/create-admin.ts",
     "agent:create-test": "ts-node --project apps/api/tsconfig.json apps/api/src/scripts/create-agent-test-user.ts",
     "api:start": "npm run api:build && node apps/api/dist/server.js"
