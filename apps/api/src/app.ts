@@ -16,10 +16,12 @@ app.use(helmet());
 
 app.use(
   cors({
-  origin: [
-  "http://localhost:5173",
-  "http://localhost:5174",
-], 
+    origin: [
+      "http://localhost:5173",
+      "http://localhost:5174",
+      "https://support-desk-gamma-nine.vercel.app",
+    ],
+    credentials: true,
   })
 );
 

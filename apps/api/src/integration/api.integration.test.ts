@@ -143,7 +143,7 @@ beforeAll(async () => {
   prisma = prismaModule.default;
 
   await prisma.$connect();
-});
+}, 30_000);
 
 afterAll(async () => {
   try {
@@ -318,6 +318,54 @@ describe("SupportDesk API integration", () => {
     expect(response.body.data.map((ticket: { id: string }) => ticket.id)).toEqual([
       ownTicket.body.data.id,
     ]);
+  });
+
+  it("paginates the authenticated customer's tickets", async () => {
+    const customer = await registerCustomer();
+    const search = `Pagination integration ${randomUUID()}`;
+    const createdTickets = await Promise.all(
+      [1, 2, 3].map((ticketNumber) =>
+        request(app)
+          .post("/tickets")
+          .set("Authorization", `Bearer ${customer.token}`)
+          .send({
+            title: `${search} ${ticketNumber}`,
+            description: "Created to verify ticket pagination.",
+          })
+      )
+    );
+
+    expect(createdTickets.map((response) => response.status)).toEqual([
+      201, 201, 201,
+    ]);
+
+    const encodedSearch = encodeURIComponent(search);
+    const [firstPage, secondPage] = await Promise.all([
+      request(app)
+        .get(`/tickets?search=${encodedSearch}&page=1&limit=2`)
+        .set("Authorization", `Bearer ${customer.token}`),
+      request(app)
+        .get(`/tickets?search=${encodedSearch}&page=2&limit=2`)
+        .set("Authorization", `Bearer ${customer.token}`),
+    ]);
+
+    expect(firstPage.status).toBe(200);
+    expect(secondPage.status).toBe(200);
+    expect(firstPage.body.meta.total).toBe(3);
+    expect(secondPage.body.meta.total).toBe(3);
+    expect(firstPage.body.data).toHaveLength(2);
+    expect(secondPage.body.data).toHaveLength(1);
+
+    const returnedIds = [
+      ...firstPage.body.data.map((ticket: { id: string }) => ticket.id),
+      ...secondPage.body.data.map((ticket: { id: string }) => ticket.id),
+    ];
+    const createdIds = createdTickets.map(
+      (response) => response.body.data.id as string
+    );
+
+    expect(new Set(returnedIds).size).toBe(3);
+    expect(returnedIds.sort()).toEqual(createdIds.sort());
   });
 
   it("returns ticket details only to the owning customer", async () => {
