@@ -19,7 +19,9 @@ app.use(
     origin: [
       "http://localhost:5173",
       "http://localhost:5174",
+      "http://localhost:8080",
       "https://support-desk-gamma-nine.vercel.app",
+      "https://support-desk-git-deployment-ready-support-desk1.vercel.app",
     ],
     credentials: true,
   })
