@@ -10,6 +10,7 @@ import swaggerUi from "swagger-ui-express";
 import { openApiDocument } from "./openapi";
 
 const app = express();
+app.set("trust proxy", 1);
 
 // Security middleware
 app.use(helmet());
