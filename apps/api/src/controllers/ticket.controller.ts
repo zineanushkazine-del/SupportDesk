@@ -108,7 +108,35 @@ export const postTicket = async (
         ...(category !== undefined ? { category } : {}),
       },
       req.user.userId
-    );
+    ) // Send newly created ticket to n8n
+    const webhookUrl = process.env.N8N_WEBHOOK_URL;
+    const webhookSecret = process.env.N8N_WEBHOOK_SECRET;
+
+    if (webhookUrl && webhookSecret) {
+      const ticketData = ticket as Record<string, unknown>;
+
+      void fetch(webhookUrl, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "x-supportdesk-secret": webhookSecret,
+        },
+        body: JSON.stringify({
+          ticketId: ticketData.id ?? ticketData.ticketId,
+          title: ticketData.title,
+          priority: ticketData.priority,
+          status: ticketData.status,
+        }),
+      })
+        .then((response) => {
+          if (!response.ok) {
+            console.error("n8n webhook failed:", response.status);
+          }
+        })
+        .catch((error) => {
+          console.error("n8n webhook error:", error);
+        });
+    };
 
     res.status(201).json({
       data: ticket,
