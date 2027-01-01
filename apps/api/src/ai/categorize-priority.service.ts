@@ -228,7 +228,9 @@ export async function suggestCategoryAndPriority(input: {
   }
 
   return {
-    ...result.data,
+    category: result.data.category ?? null,
+    priority: result.data.priority,
+    rationale: result.data.rationale,
     categoryOptions,
   };
 }

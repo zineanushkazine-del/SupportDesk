@@ -4,6 +4,7 @@
   "description": "SupportDesk ticket management",
   "main": "dist/ticket.js",
   "scripts": {
+    "postinstall": "prisma generate --schema=apps/api/prisma/schema.prisma",
     "build": "tsc",
     "start": "npm run build && node dist/cli.js",
     "test": "jest --runInBand",
